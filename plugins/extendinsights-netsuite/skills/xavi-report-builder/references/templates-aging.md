@@ -9,9 +9,13 @@ the optional built-in task pane alternative if the user asks for it.
 Ask for aging type (`AR` for customers or `AP` for vendors), entity list (customer or
 vendor IDs and display names — obtain from the user, an existing sheet, or a SuiteQL /
 Saved Search pull; never invent entity IDs), as-of date (`B12`, defaults to today),
-optional `ageAsOf` date (defaults to today), `agingBasis` (`dueDate` default, or
-`transactionDate`), and bucket ranges (standard `current`, `1-30`, `31-60`, `61-90`,
-`90+`, `total` or custom day ranges such as `0-15`, `121+`).
+optional `ageAsOf` date (defaults to `today`, matching NetSuite and XAVI's built-in
+Aging report — whenever the user specifies a historical `B12` date, explicitly ask
+whether to age open balances as of `today` [NetSuite default] or as of `B12`
+[point-in-time historical snapshot], and note the chosen `E14` setting in the report
+summary/README), `agingBasis` (`dueDate` default, or `transactionDate`), and bucket
+ranges (standard `current`, `1-30`, `31-60`, `61-90`, `90+`, `total` or custom day
+ranges such as `0-15`, `121+`).
 
 Use the shared reserved layout (`A2:B14`):
 - `B3:B6` = Subsidiary, Department, Location, Class; `B8` = Accounting Book (optional)
@@ -19,7 +23,7 @@ Use the shared reserved layout (`A2:B14`):
 - `B13:B14` = Custom Segments / Fields (omit from formulas unless requested)
 - `D13:E16` helpers:
   - `D13`: `As-of date` | `E13` (formula): `=IF($B$12="","today",$B$12)`
-  - `D14`: `Age as of` | `E14` (format as `@` text before writing via `.values`): `today` (or ISO date `YYYY-MM-DD` if the user requests historical bucket measurement; `@` prevents Excel from auto-parsing `YYYY-MM-DD` into a date serial)
+  - `D14`: `Age as of` | `E14` (format as `@` text before writing via `.values`): `today` by default (matches NetSuite and XAVI's built-in Aging report; write ISO `YYYY-MM-DD` matching `B12` when the user chooses historical bucket measurement; `@` prevents Excel from auto-parsing `YYYY-MM-DD` into a date serial)
   - `D15`: `Aging basis` | `E15` (plain text via `.values`): `dueDate` (or `transactionDate`)
   - `D16`: `Recon period` | `E16` (formula): `=IF(OR($B$12="",LOWER($B$12)="today"),DATE(YEAR(TODAY()),MONTH(TODAY()),1),IF(ISNUMBER($B$12),DATE(YEAR($B$12),MONTH($B$12),1),DATE(VALUE(LEFT($B$12,4)),VALUE(MID($B$12,6,2)),1)))`
 

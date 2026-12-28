@@ -211,39 +211,54 @@ test('balance-sheet includes UnbilledRec and equity formulas match per-formula a
   assert.equal(lines[3], 'C57: =XAVI.CTA($E$13,$B$3,$B$8)');
 });
 
-test('every NETINCOME, RETAINEDEARNINGS, and CTA formula across references matches v1.13 argument order', () => {
+test('every NETINCOME, RETAINEDEARNINGS, and CTA formula and signature across references matches v1.13 argument order', () => {
   const refDir = path.join(root, 'references');
   const files = fs.readdirSync(refDir).filter(file => file.endsWith('.md'));
-  const counts = { NETINCOME: 0, RETAINEDEARNINGS: 0, CTA: 0 };
+  const formulaCounts = { NETINCOME: 0, RETAINEDEARNINGS: 0, CTA: 0 };
+  const signatureCounts = { NETINCOME: 0, RETAINEDEARNINGS: 0, CTA: 0 };
+  const expectedSignatures = {
+    NETINCOME: 'fromPeriod,toPeriod,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
+    RETAINEDEARNINGS: 'period,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
+    CTA: 'period,[subsidiary],[accountingBook]'
+  };
+
   for (const name of files) {
     const text = read(name);
-    for (const match of text.matchAll(/XAVI\.(NETINCOME|RETAINEDEARNINGS|CTA)\(([^)]+)\)/g)) {
-      const fn = match[1];
-      const args = match[2].split(',').map(arg => arg.trim());
-      if (!args.some(arg => arg.includes('$'))) continue;
-      counts[fn]++;
+    for (const match of text.matchAll(/(=)?XAVI\.(NETINCOME|RETAINEDEARNINGS|CTA)\(([^)]+)\)/g)) {
+      const isFormulaCall = Boolean(match[1]);
+      const fn = match[2];
+      const args = match[3].split(',').map(arg => arg.trim());
+      if (!isFormulaCall) {
+        signatureCounts[fn]++;
+        assert.equal(args.join(','), expectedSignatures[fn], `${name}: ${match[0]}`);
+        continue;
+      }
+      const normalized = args.map(arg => arg.replaceAll('$', ''));
+      formulaCounts[fn]++;
       if (fn === 'NETINCOME') {
         assert.ok(args.length >= 7 && args.length <= 9, `${name}: NETINCOME arg count ${args.length}`);
-        assert.equal(args.slice(2, 7).join(','), '$B$3,$B$8,$B$6,$B$4,$B$5', `${name}: ${match[0]}`);
+        assert.equal(normalized.slice(2, 7).join(','), 'B3,B8,B6,B4,B5', `${name}: ${match[0]}`);
       } else if (fn === 'RETAINEDEARNINGS') {
         assert.ok(args.length >= 6 && args.length <= 8, `${name}: RETAINEDEARNINGS arg count ${args.length}`);
-        assert.equal(args.slice(1, 6).join(','), '$B$3,$B$8,$B$6,$B$4,$B$5', `${name}: ${match[0]}`);
+        assert.equal(normalized.slice(1, 6).join(','), 'B3,B8,B6,B4,B5', `${name}: ${match[0]}`);
       } else if (fn === 'CTA') {
         assert.ok(args.length >= 1 && args.length <= 3, `${name}: CTA arg count ${args.length}`);
-        if (args.length >= 2) assert.equal(args[1], '$B$3', `${name}: ${match[0]}`);
-        if (args.length === 3) assert.equal(args[2], '$B$8', `${name}: ${match[0]}`);
+        if (args.length >= 2) assert.equal(normalized[1], 'B3', `${name}: ${match[0]}`);
+        if (args.length === 3) assert.equal(normalized[2], 'B8', `${name}: ${match[0]}`);
       }
     }
   }
   assert.ok(
-    counts.NETINCOME > 0 && counts.RETAINEDEARNINGS > 0 && counts.CTA > 0,
-    JSON.stringify(counts)
+    formulaCounts.NETINCOME > 0 && formulaCounts.RETAINEDEARNINGS > 0 && formulaCounts.CTA > 0,
+    JSON.stringify(formulaCounts)
   );
+  assert.deepEqual(signatureCounts, { NETINCOME: 1, RETAINEDEARNINGS: 1, CTA: 1 });
 });
 
-test('aging template fills standard buckets with v1.13 AGING argument order, protects E14 text format, and normalizes E16 recon period', () => {
+test('aging template fills standard buckets with v1.13 AGING argument order, protects E14 text format, prompts on historical B12, and normalizes E16 recon period', () => {
   const agingDoc = read('templates-aging.md');
   assert.ok(agingDoc.includes('`E14` (format as `@` text before writing via `.values`)'));
+  assert.ok(agingDoc.includes('whenever the user specifies a historical `B12` date, explicitly ask'));
   assert.ok(agingDoc.includes('=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)'));
   const e16Match = agingDoc.match(/`E16` \(formula\): `(=[^`]+)`/);
   assert.ok(e16Match, 'Missing E16 recon period formula in templates-aging.md');
@@ -338,4 +353,23 @@ test('single-year examples do not write comparison or optional text helpers by d
   assert.equal(quarters.has('D11'), false);
   assert.ok(monthly.has('D3'));
   assert.ok(quarters.has('D8'));
+});
+
+test('SKILL.md v1.0.2 repair flow guards arg-order fixes, ambiguous arity, confirmation, and logic-bug rebuilds', () => {
+  const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+  const sectionMatch = skill.match(/## Repair reports built by v1\.0\.2\r?\n([\s\S]*?)(?=\r?\n## )/);
+  assert.ok(sectionMatch, 'Missing ## Repair reports built by v1.0.2 section in SKILL.md');
+  const repair = sectionMatch[1];
+
+  assert.ok(repair.includes('`XAVI.NETINCOME` or `XAVI.RETAINEDEARNINGS`'));
+  assert.ok(repair.includes('4-arg `NETINCOME` or 3-arg'));
+  assert.ok(repair.includes('`RETAINEDEARNINGS`'));
+  assert.ok(repair.includes('ask the user when unclear'));
+  assert.ok(repair.includes('`XAVI.CTA` passing more than 3 arguments'));
+  assert.ok(repair.includes('`XAVI.BUDGET` passing the budget category in the accounting-book slot'));
+  assert.ok(repair.includes('**ask before'));
+  assert.ok(repair.includes('changing anything**'));
+  assert.ok(repair.includes('Never rewrite'));
+  assert.ok(repair.includes('silently'));
+  assert.ok(repair.includes('do **not** patch those logic issues in place'));
 });

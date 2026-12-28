@@ -52,8 +52,28 @@ test('plugin and marketplace manifests are valid JSON, omit displayName, match p
     assert.ok(fs.existsSync(skillsDir), `missing skills/ directory for ${entry.name}`);
     const skillDirs = fs
       .readdirSync(skillsDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && fs.existsSync(path.join(skillsDir, d.name, 'SKILL.md')));
-    assert.ok(skillDirs.length > 0, `plugin ${entry.name} must contain at least one skills/<name>/SKILL.md`);
+      .filter((d) => d.isDirectory());
+    assert.ok(skillDirs.length > 0, `plugin ${entry.name} must contain at least one skill directory`);
+
+    for (const dir of skillDirs) {
+      const skillMdPath = path.join(skillsDir, dir.name, 'SKILL.md');
+      assert.ok(fs.existsSync(skillMdPath), `missing SKILL.md for skill ${dir.name} in ${entry.name}`);
+
+      const skillText = fs.readFileSync(skillMdPath, 'utf8');
+      const fmMatch = skillText.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+      assert.ok(fmMatch, `missing YAML frontmatter in ${skillMdPath}`);
+      const frontmatter = fmMatch[1];
+
+      const nameMatch = frontmatter.match(/^name:\s*(.+?)\s*$/m);
+      assert.ok(nameMatch, `missing frontmatter name in ${skillMdPath}`);
+      const declaredName = nameMatch[1].replace(/^['"]|['"]$/g, '');
+      assert.equal(declaredName, dir.name, `frontmatter name must match skill directory in ${skillMdPath}`);
+
+      const descMatch = frontmatter.match(
+        /^description:\s*(?:[>|][+-]?\r?\n((?:[ \t]+\S.*\r?\n?)+)|(\S.*))$/m,
+      );
+      assert.ok(descMatch, `missing non-empty frontmatter description in ${skillMdPath}`);
+    }
   }
 
   const pluginsRoot = path.join(repoRoot, 'plugins');
