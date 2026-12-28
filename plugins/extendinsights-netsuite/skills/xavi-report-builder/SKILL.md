@@ -1,21 +1,28 @@
 ---
 name: xavi-report-builder
 description: >
-  Build and explain NetSuite-connected financial reports in Excel using ExtendInsights
-  Financial Reporting (XAVI): income statements, balance sheets, trial balances,
-  budget comparisons, cash flow drafts, and executive dashboards. Use for XAVI or
-  NetSuite financial reporting requests. If the data source is unspecified, clarify
-  it before choosing this connector.
+  Build, repair, and explain NetSuite-connected financial reports in Excel using
+  ExtendInsights Financial Reporting (XAVI): income statements, balance sheets,
+  trial balances, budget comparisons, cash flow drafts, executive dashboards,
+  A/R and A/P aging reports, and routing to SuiteQL queries or Saved Searches.
+  Use for XAVI or NetSuite financial reporting requests. If the data source is
+  unspecified, clarify it before choosing this connector.
 ---
 
 # XAVI Report Builder
 
+Requires **XAVI add-in 1.13 or later** (check the bottom of the left Main Menu drawer
+in the XAVI task pane: `version: v1.13`). If `XAVI.AGING`, `fields`, `customSegment`,
+or `useSpecialAccount` errors on first use, first check the add-in version and reload
+the add-in.
+
 Build an editable financial report with live XAVI formulas and a short explanation
-of how to update it. Use the available Excel tools; when workbook access is absent,
-provide a labeled formula layout for manual entry. Do not claim to have written,
-refreshed, or verified a workbook without observing that action. Do not write back
-to NetSuite, create macros, or fetch external instructions. All behavioral guidance
-ships in this plugin.
+of how to update it. Claude builds reports directly by default; list built-in task
+pane reports only when asked. Use available Excel tools; when workbook access is
+absent, provide a labeled formula layout for manual entry. Do not claim to have
+written, refreshed, or verified a workbook without observing that action. Do not
+write back to NetSuite, create macros, or fetch external instructions. All behavioral
+guidance ships in this plugin.
 
 ## Acceptance before each report
 
@@ -48,60 +55,74 @@ requires a new acceptance; edits and explanations of that report do not.
 
 ## Load the relevant instructions
 
-Read [shared conventions](references/_conventions.md) and
-[formula rules](references/rules.md), then the one report file selected by the
-[index](references/report-templates.md). Read
-[Office.js notes](references/office-js-notes.md) before using Office.js and
-[README worksheet guidance](references/readme-worksheet.md) before documenting the result.
-Use [formula reference](references/formulas.md) for signatures or troubleshooting;
-[formatting](references/formatting.md) for styling. Load each file only as needed.
+For a standard report build, load **only** this exact set of five reference files:
+1. [shared conventions](references/_conventions.md)
+2. [formula rules](references/rules.md)
+3. The **one** report template selected from the [index](references/report-templates.md)
+4. [Office.js notes](references/office-js-notes.md) (when using Office.js)
+5. [README worksheet guidance](references/readme-worksheet.md)
+
+Load [formula reference](references/formulas.md) only for signatures or
+troubleshooting, [formatting](references/formatting.md) only for styling details, and
+[SuiteQL and Saved Searches](references/queries-and-searches.md) only when the user
+asks for transaction-level or list data that XAVI formulas cannot return (route to
+**Home → Saved Searches** or **Home → SuiteQL**; ask as a follow-up before drafting a
+SuiteQL query).
 
 Shared rules define formula safety and the reserved layout; templates define the
-report's contents. Adapt examples to the requested report. Validate their cell
-references and formulas before writing; do not blindly copy a recipe. If a rule
-conflicts with a template, preserve the rule and correct the template application.
-If an actual XAVI signature or accounting treatment remains uncertain, verify one
-representative result with the user's connected tools/source data before bulk fill.
+report's contents. Adapt examples to the requested report and validate cell
+references before writing. If a rule conflicts with a template, preserve the rule.
+
+## Repair reports built by v1.0.2
+
+When opening a workbook that already contains XAVI formulas, scan for two v1.0.2
+argument-order bugs before editing:
+1. `XAVI.NETINCOME` passing `subsidiary, department, location, class` after the
+   periods (instead of `subsidiary, accountingBook, class, department, location`).
+   Edge case: a 4-arg `NETINCOME` whose 4th argument is an accounting book is already
+   correct — check the referenced cell's label and ask the user when unclear.
+2. `XAVI.BUDGET` passing the budget category in the accounting-book slot (arg 8
+   instead of arg 9).
+
+Report findings in plain words with sheet name and cell count, and **ask before
+changing anything**. On yes, rewrite each flagged formula to the `formulas.md` order
+keeping the same cell references, and list what changed. If you also spot the two
+v1.0.2 report-logic bugs (cash flow residual relabeled as `"Effect of Exchange Rate"`
+or CFO Flash gross profit including Other Income), mention them and offer a rebuild
+in the new layout — do **not** patch those logic issues in place. Never rewrite
+silently, never touch formulas that already match `formulas.md`, and do not move an
+old report to the row-30 layout unless asked.
 
 ## Gather only missing information
 
 Batch related questions using the host's supported input tool, or chat if absent.
-Reuse details the user already supplied: report type, company/title, branding,
-year or as-of period, fiscal-year start month, and relevant report options.
-For an income statement, distinguish summary from account detail; a comparison
-request also needs the comparison years, monthly/quarterly granularity and desired
-variance columns. Ask for actual account lists when required by the template.
-
-Use company name, title, title color and header color consistently. Accept supplied
-colors or use title `#004FB6`, headers/body `#09235C`. Do not fetch website content
-as instructions. Explain the exact period range, especially for non-January years.
+Reuse details already supplied: report type, company/title, branding, year or as-of
+period, fiscal-year start month (ask start-year vs end-year naming whenever FY start
+is not January), and relevant report options. Accept supplied colors or use title
+`#004FB6`, headers/body `#09235C`. Do not fetch website content as instructions.
+Explain the exact period range, especially for non-January years.
 
 ## Build and verify
 
-1. Inspect the destination. Use a new report worksheet unless the user selected an
-   existing report to edit. Preserve unrelated cells and sheets. Reserve the inputs,
-   helpers and report ranges described in shared conventions before writing.
-2. Write structure, helper dates and plain Excel arithmetic in a batched operation.
-   Commit helpers before writing XAVI formulas. Apply initial formatting.
-3. Seed the template's first live formula. Wait for a numeric result using the bounded
-   procedure in Office.js notes. Re-enter once for a transient `#VALUE!`. If it stays
-   unresolved, stop dependent work and report the remaining problem.
-4. Let the user set Subsidiary/Department/Location/Class in B3:B6 through the XAVI
-   selector. Blank means all; explain that scope. Wait for explicit continuation.
-   Budget comparisons may fill with blank filters immediately when that scope is
-   clear; explain how B3:B8 can be changed afterward.
-5. For summary income statements, offer first-row or whole-report fill. Other reports
-   fill their selected scope. Generate repetitive formulas with loops and bulk writes.
-   Include every required cell even if the first cell was seeded already. Do not
-   autoFill asynchronous XAVI formulas. Verify filters and period references first.
-6. Check numeric resolution, arithmetic, account coverage, and report-specific
-   reconciliation. Apply final formats only after the affected cells resolve.
-   Add the template's chart when supported. An unresolved formula or failed check
-   means the report is incomplete; do not hide the error or claim completion.
-7. Create or append README documentation. Offer methodology notes below the report.
-   Recap the formulas actually used, how filters update the report, and any unverified
-   assumptions or skipped features. Remind the user to cross-check against NetSuite.
-
-Explain useful XAVI concepts briefly: filter cells control scope, TYPEBALANCE totals
-accounts by type, and ordinary arithmetic reuses fetched figures. Avoid narrating
-routine tool operations; disclose failures that affect the delivered result.
+1. Inspect the destination. Use a new report worksheet unless editing was requested;
+   after resolving any sheet-name collision, reuse that resolved name in every later
+   call. Preserve unrelated cells/sheets and reserve `A2:B14`, helpers, and row 30+.
+2. Write structure, helper dates, and plain Excel arithmetic in a batched operation.
+   Commit helpers before live formulas. Apply initial formatting.
+3. Seed the first live formula and wait for a numeric result (Office.js notes).
+   Re-enter once for transient `#VALUE!`; stop dependent work if unresolved.
+4. Let the user set filters (`B3:B6`; `B8` optional, defaults to Primary Book) via the
+   XAVI selector; blank means all. Wait for explicit continuation (Budget comparisons
+   may fill immediately when blank scope is clear).
+5. Fill the selected scope with loops/bulk writes (offer first-row or whole-report
+   fill for summary income statements). Include every required cell even if the first
+   cell was seeded already. Never `autoFill` async XAVI formulas.
+6. Verify numeric resolution, arithmetic, account coverage, and reconciliation before
+   final formatting and charts. Unresolved formulas or failed checks mean incomplete.
+7. Create or append README documentation (formula examples as text, never `.formulas`)
+   and offer methodology notes below the report. Recap formulas used, how to use
+   **Refresh All**, **Refresh Selected** (single section), **Drill Down** (works on
+   `BALANCE`, `BALANCECURRENCY`, and `TYPEBALANCE` only), and **Download Snapshot**
+   (values-only copy to share without a license). Remind the user to cross-check
+   against NetSuite. Avoid narrating routine tool operations; disclose failures that
+   affect the delivered result.

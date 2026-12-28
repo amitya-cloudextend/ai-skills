@@ -73,7 +73,7 @@ not assume the read-only model of xavi-report-builder.
 Shared conventions own filter addresses and the reserved helper band (rows 2–26).
 Each report owns its table below row 30. Examples may be adapted, but must satisfy
 the common formula rules. Dates use DATE month normalization across fiscal years.
-Single-month budget calls retain separate accounting-book and category arguments.
+Budget calls retain separate accounting-book and category arguments.
 
 Examples and static diagnostics cannot prove model behavior or the installed XAVI
 contract. Preserve a representative-cell check and explicit incomplete states.

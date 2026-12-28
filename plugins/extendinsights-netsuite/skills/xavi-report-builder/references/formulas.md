@@ -1,79 +1,144 @@
 # XAVI formula reference
 
-All formulas pull from the user's connected NetSuite account. This is a bundled
-reference, not a runtime API schema. If the installed add-in disagrees, inspect its
-available function help or an existing working formula and verify a representative
-cell before proceeding. Report a mismatch; do not invent a signature.
+Requires **XAVI add-in 1.13 or later** (check the bottom of the left Main Menu drawer
+in the XAVI task pane: `version: v1.13`). All formulas pull from the user's connected
+NetSuite account. This is a bundled reference, not a runtime API schema. If the
+installed add-in disagrees, inspect its function help or an existing working formula
+and verify a representative cell before proceeding. Report a mismatch; do not invent
+a signature.
 
 ## Signatures
 
+Arguments are positional. Filter order is **not** identical across formulas — notably
+`NETINCOME` and `RETAINEDEARNINGS` take `accountingBook` before `class`, `department`,
+and `location`, and `CTA` takes three arguments only.
+
 ```text
-XAVI.TYPEBALANCE(type, from, to, subsidiary, department, location, class, [accountingBook])
-XAVI.BALANCE(account, from, to, subsidiary, department, location, class, [accountingBook])
-XAVI.BALANCECURRENCY(account, from, to, subsidiary, currency, department, location, class, [accountingBook])
-XAVI.BUDGET(account, from, to, subsidiary, department, location, class, [accountingBook], [budgetCategory])
-XAVI.NETINCOME(from, to, subsidiary, department, location, class, [accountingBook])
-XAVI.RETAINEDEARNINGS(asOf, subsidiary, department, location, class, [accountingBook])
-XAVI.CTA(asOf, subsidiary, department, location, class, [accountingBook])
-XAVI.NAME(account)
-XAVI.TYPE(account)
-XAVI.PARENT(account)
+XAVI.BALANCE(account, fromPeriod, toPeriod, [subsidiary], [department], [location], [class], [accountingBook], [customSegment], [fields])
+XAVI.BALANCECURRENCY(account, fromPeriod, toPeriod, [subsidiary], [currency], [department], [location], [class], [accountingBook], [customSegment], [fields])
+XAVI.TYPEBALANCE(accountType, fromPeriod, toPeriod, [subsidiary], [department], [location], [class], [accountingBook], [useSpecialAccount], [customSegment], [fields])
+XAVI.BUDGET(account, fromPeriod, toPeriod, [subsidiary], [department], [location], [class], [accountingBook], [budgetCategory])
+XAVI.NETINCOME(fromPeriod, toPeriod, [subsidiary], [accountingBook], [class], [department], [location], [customSegment], [fields])
+XAVI.RETAINEDEARNINGS(period, [subsidiary], [accountingBook], [class], [department], [location], [customSegment], [fields])
+XAVI.CTA(period, [subsidiary], [accountingBook])
+XAVI.AGING(type, entity, bucket, [asOfDate], [ageAsOf], [agingBasis], [subsidiary], [department], [location], [class], [accountingBook], [customSegment], [fields])
+XAVI.NAME(accountNumber)
+XAVI.TYPE(accountNumber)
+XAVI.PARENT(accountNumber)
 ```
 
-If the host does not support an optional book on a special function, omit that slot
-only when no book was selected. A selected book must scope the entire statement;
-otherwise disclose the unsupported combination and leave verification incomplete.
-
-Examples use the shared input/helper layout:
+Examples using the shared input/helper layout (standard templates omit `$B$13,$B$14`
+unless Custom Segments or Fields filtering was requested):
 
 ```excel
 =XAVI.TYPEBALANCE("Income",$D$3,$D$3,$B$3,$B$4,$B$5,$B$6,$B$8)
 =XAVI.TYPEBALANCE("Bank",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
+=XAVI.TYPEBALANCE("AcctRec",$E$14,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
+=XAVI.TYPEBALANCE("UndepFunds",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8,TRUE)
 =XAVI.BALANCE($A31,$D$3,$D$3,$B$3,$B$4,$B$5,$B$6,$B$8)
-=XAVI.BUDGET($A31,$D$3,$D$3,$B$3,$B$4,$B$5,$B$6,$B$8,$B$7)
-=XAVI.NETINCOME($E$14,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
-=XAVI.RETAINEDEARNINGS($E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
-=XAVI.CTA($E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
+=XAVI.BUDGET($A31,$D$8,$D$9,$B$3,$B$4,$B$5,$B$6,$B$8,$B$7)
+=XAVI.NETINCOME($E$14,$E$13,$B$3,$B$8,$B$6,$B$4,$B$5)
+=XAVI.RETAINEDEARNINGS($E$13,$B$3,$B$8,$B$6,$B$4,$B$5)
+=XAVI.CTA($E$13,$B$3,$B$8)
+=XAVI.AGING("AR",$A31,"1-30",$E$13,,"dueDate",$B$3,$B$4,$B$5,$B$6,$B$8)
 =XAVI.NAME($A31)
 ```
 
+### Formula-specific notes
+
+- **Accounting book (`B8`):** Optional; leave empty to default to the Primary Book.
+  Base-book and non-OneWorld accounts are handled automatically.
+- **Dimension filters (`B4:B6`):** Accept comma-separated names or IDs (e.g.
+  `Sales, Marketing`), append ` (Consolidated)` after a name to include children, or
+  pass `XAVI_NULL` alone (never mixed with other values) for unassigned transactions.
+- **Custom Segments (`customSegment`, `B13`):** Penultimate argument on `BALANCE`,
+  `BALANCECURRENCY`, `TYPEBALANCE`, `NETINCOME`, `RETAINEDEARNINGS`, and `AGING`
+  (not supported on `BUDGET` or `CTA`). Cell text format:
+  `Segment Label: Value, Value; Other Segment: Value`. Send users to the task pane
+  **Custom Segments** screen to write this cell rather than hand-typing names.
+- **NetSuite Fields (`fields`, `B14`):** Last argument on the same six formulas (not
+  supported on `BUDGET` or `CTA`). Cell text format:
+  `fieldId: value, value; otherField: value`; nested custom record fields use
+  `parent/child: value`; prefix with `line.` or `header.` to disambiguate; escape a
+  literal comma inside a value as `\,`. Send users to the task pane **Fields** screen
+  to write this cell rather than hand-typing field IDs.
+- **Per-sheet toggle for Fields & Custom Segments:** Both features are enabled per
+  worksheet. Passing a `customSegment` or `fields` argument on a sheet where the
+  toggle is off returns an error; omit `$B$13,$B$14` from standard templates unless
+  the user asks for them.
+- **Balance Sheet period activity:** On `BALANCE`, `BALANCECURRENCY`, and
+  `TYPEBALANCE`, leaving `fromPeriod` empty (`,,`) returns the cumulative ending
+  balance through `toPeriod`; supplying `fromPeriod` returns the period movement for
+  that range (using Cash Flow FX consolidation rates).
+- **NETINCOME FYTD shortcut:** Leaving `fromPeriod` empty returns fiscal year-to-date
+  through `toPeriod`. Standard templates still pass the explicit `$E$14` FY-start
+  helper for clarity.
+- **CTA filter limit:** `XAVI.CTA` takes `(period, subsidiary, accountingBook)` only.
+  Never pass department, location, class, customSegment, or fields. When a department,
+  location, or class filter is active, place a visible note beside CTA:
+  `"CTA is not filtered by department, location or class"`.
+- **AGING (`XAVI.AGING`):** Available to every licensed customer. `type` is `"AR"` or
+  `"AP"`; `entity` is a customer (AR) or vendor (AP) ID; `bucket` is `"current"`,
+  `"1-30"`, `"31-60"`, `"61-90"`, `"90+"` (or `"over90"`), `"total"`, or a custom
+  day range like `"0-15"` or `"121+"`; `asOfDate` is `YYYY-MM-DD`, an Excel date
+  serial, or `"today"` (defaults to today); `ageAsOf` is the date buckets are
+  measured from (ISO date or `"today"`, defaults to today); `agingBasis` is
+  `"dueDate"` (default, falls back to transaction date) or `"transactionDate"`.
+
 ## Account types
 
-Assets: Bank, AcctRec, OthCurrAsset, FixedAsset, OthAsset, DeferExpense.
-Liabilities: AcctPay, CredCard, OthCurrLiab, DeferRevenue, LongTermLiab.
-Equity: Equity.
-P&L: Income, OthIncome, COGS, Expense, OthExpense.
+Assets: `Bank`, `AcctRec`, `UnbilledRec`, `OthCurrAsset`, `FixedAsset`, `OthAsset`,
+`DeferExpense`.
+Liabilities: `AcctPay`, `CredCard`, `OthCurrLiab`, `DeferRevenue`, `LongTermLiab`.
+Equity: `Equity`.
+P&L: `Income`, `OthIncome`, `COGS`, `Expense`, `OthExpense`.
 
-Use DeferRevenue consistently; do not shorten it to DeferRev. Check the COA for
+Category totals accepted by `TYPEBALANCE`: `Asset` (`Assets`), `Liability`
+(`Liabilities`), `Equity`.
+
+Special account types (`TYPEBALANCE` with 9th argument `useSpecialAccount = TRUE`):
+`InvtAsset`, `PayrollLiab`, `SalesTaxPay`, `OpeningBalEquity`, `UndepFunds`.
+(Retained Earnings and CTA are **not** in this special-account list.)
+
+Use `DeferRevenue` consistently; do not shorten it to `DeferRev`. Include
+`UnbilledRec` for customers using Advanced Revenue Management. Check the COA for
 additional account types before treating a summary as exhaustive. A user-defined
 account number or prefix does not establish an account's type.
 
-RETAINEDEARNINGS provides calculated prior-period retained earnings; reconcile its
+`RETAINEDEARNINGS` provides calculated prior-period retained earnings; reconcile its
 fiscal boundary and opening balance treatment with NetSuite. The GL RE account is
-part of Equity. Do not add both its balance and calculated RE without reconciling
-the overlap. CTA is a separate dynamic equity component where applicable; verify
-its inclusion against the source statement rather than adding it twice.
+part of `Equity`. Do not add both its balance and calculated RE without excluding
+the GL RE account (`B10`). `CTA` is a separate dynamic equity component where
+applicable; verify its inclusion against the source statement rather than adding it
+twice.
 
 ## Periods and troubleshooting
 
-Monthly headers/helpers use DATE serials. Trial Balance uses text NetSuite period
-names (normally MMM-YYYY) for From/To; format typed text inputs as `@` before writing.
-Text-producing formulas stay General. A displayed date does not prove the value is
-text. If a particular call returns zero or stalls with serials, inspect known-good
-formulas and the period list; do not claim that all calls on a mixed sheet require
-text. BUDGET specifically requires single-month serials in the documented workaround.
+Excel date serials (`DATE(...)` helper cells) are the default period format across
+all reports, including Trial Balance. `BUDGET` accepts a period range (`fromPeriod`
+through `toPeriod`) for quarter and year totals, but rejects a year-only string such
+as `"2025"`.
 
-Use XAVI Bulk Add Periods to inspect actual names/IDs. For non-monthly calendars,
-request exact period boundaries rather than fabricating Gregorian months.
+For non-calendar fiscal calendars (such as 4-4-5) or renamed NetSuite periods, pass
+the exact NetSuite period name directly (inspect actual names via **Bulk Add GL and
+Periods**). Avoid free-form month text labels like `"Apr 2025"` on non-January
+fiscal years unless verified in the user's account; Excel date serials resolve
+reliably.
+
+When `XAVI.AGING`, `fields`, `customSegment`, or `useSpecialAccount` errors on first
+use, the first troubleshooting step is: check your XAVI add-in version (bottom of the
+left Main Menu drawer — requires **1.13 or later**) and reload the add-in.
 
 | Result | Response |
 |---|---|
-| INVALIDACCT / NOTFOUND | Check the account input and its type against COA |
-| INV_SUB_CUR | Verify subsidiary/currency pairing; do not treat returned zero as verified |
-| TIMEOUT | Report incomplete fetch; bounded retry after checking connectivity |
-| #BUSY! / transient #CALC! | Wait within the host's execution budget, then report pending |
-| #VALUE! | Re-enter once; if persistent, inspect signature, input types, periods and filters |
-| Numeric zero | Check account activity, period and scope before deciding it is correct |
+| `INVALIDACCT` / `NOTFOUND` | Check the account input and its type against COA |
+| `INV_SUB_CUR` | Verify subsidiary/currency pairing; do not treat returned zero as verified |
+| `TIMEOUT` | Report incomplete fetch; bounded retry after checking connectivity |
+| `#BUSY!` / transient `#CALC!` | Wait within the host's execution budget, then report pending |
+| `#VALUE!` | Re-enter once; if persistent, check add-in version (1.13+), signature arg order, input types, periods, and per-sheet Fields/Custom Segments toggle |
+| Slow Balance Sheet load | Run **Preload Balance Sheet** under task pane **Performance Tools** |
+| Stale lookups / outdated periods or accounts | Run **Clear Local Cache** under task pane **Settings** |
+| Numeric zero | Check account activity, period, budget category, and filter scope before deciding it is correct |
 
 A workbook write or successful recalc is not reconciliation. Compare representative
-figures and totals to NetSuite for the exact periods, segments and accounting book.
+figures and totals to NetSuite for the exact periods, segments, and accounting book.

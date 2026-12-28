@@ -83,14 +83,18 @@ test('budget column maps contain no overlap and reserve all periods before FY', 
     assert.equal(index(blocks.at(-1).actual),3+(quarterly?4:12)*4);
   }
 });
-test('budget calls select all months once with account, book and category slots intact', () => {
+test('budget calls use quarter range helpers with account, book and category slots intact', () => {
   const code=block('templates-budget.md','const budgetFormula');
   for(let q=0;q<4;q++) {
-    const formula=vm.runInNewContext(code+`\nbudgetFormula(37,[${3*q},${3*q+1},${3*q+2}])`);
-    const calls=[...formula.matchAll(/XAVI\.BUDGET\(([^)]+)\)/g)];assert.equal(calls.length,3);
-    calls.forEach((m,i)=>{const a=m[1].split(',');assert.equal(a.length,9);assert.equal(a[0],'$A37');
-      assert.equal(a[1],`$${letter(4+3*q+i)}$3`);assert.equal(a[1],a[2]);
-      assert.equal(a.slice(3).join(','),'$B$3,$B$4,$B$5,$B$6,$B$8,$B$7');});
+    const formula=vm.runInNewContext(code+`\nbudgetFormula(37,${q})`);
+    const calls=[...formula.matchAll(/XAVI\.BUDGET\(([^)]+)\)/g)];
+    assert.equal(calls.length,1);
+    const a=calls[0][1].split(',');
+    assert.equal(a.length,9);
+    assert.equal(a[0],'$A37');
+    assert.equal(a[1],`$${letter(4+q)}$8`);
+    assert.equal(a[2],`$${letter(4+q)}$9`);
+    assert.equal(a.slice(3).join(','),'$B$3,$B$4,$B$5,$B$6,$B$8,$B$7');
   }
 });
 test('as-of fiscal start never lies after as-of or more than eleven months before it', () => {
@@ -103,12 +107,78 @@ test('as-of fiscal start never lies after as-of or more than eleven months befor
     assert.ok(delta>=0 && delta<12);assert.equal(d.getUTCMonth()+1,start);
   }
 });
-test('balance-sheet equity example carries identical filter/book scope', () => {
-  const lines=read('templates-balance-sheet.md').split('\n').filter(l=>/^C5[3-6]: =/.test(l));
+test('balance-sheet includes UnbilledRec and equity formulas match per-formula argument order', () => {
+  const bs=read('templates-balance-sheet.md');
+  assert.ok(bs.includes('| 33 | Unbilled receivables | UnbilledRec |'));
+  assert.ok(bs.includes('| 36 | Total current assets | SUM(C31:C35) |'));
+  assert.ok(bs.includes('| 58 | Total equity | SUM(C54:C57) |'));
+  assert.ok(bs.includes('| 62 | Balance check | C42-C60 |'));
+  const lines=bs.split('\n').filter(l=>/^C5[4-7]: =/.test(l));
   assert.equal(lines.length,4);
-  const calls=lines.flatMap(l=>[...l.matchAll(/XAVI\.[A-Z]+\(([^)]+)\)/g)]);
-  assert.equal(calls.length,5);
-  for(const c of calls) assert.ok(c[1].endsWith('$B$3,$B$4,$B$5,$B$6,$B$8'));
+  assert.ok(lines[0].includes('XAVI.TYPEBALANCE("Equity",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)'));
+  assert.ok(lines[0].includes('XAVI.BALANCE($B$10,,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)'));
+  assert.equal(lines[1],'C55: =XAVI.RETAINEDEARNINGS($E$13,$B$3,$B$8,$B$6,$B$4,$B$5)');
+  assert.equal(lines[2],'C56: =XAVI.NETINCOME($E$14,$E$13,$B$3,$B$8,$B$6,$B$4,$B$5)');
+  assert.equal(lines[3],'C57: =XAVI.CTA($E$13,$B$3,$B$8)');
+});
+test('every NETINCOME, RETAINEDEARNINGS, and CTA formula across references matches v1.13 argument order', () => {
+  const refDir = path.join(root, 'references');
+  const files = fs.readdirSync(refDir).filter(f => f.endsWith('.md'));
+  const counts = { NETINCOME: 0, RETAINEDEARNINGS: 0, CTA: 0 };
+  for (const name of files) {
+    const text = read(name);
+    for (const m of text.matchAll(/XAVI\.(NETINCOME|RETAINEDEARNINGS|CTA)\(([^)]+)\)/g)) {
+      const fn = m[1];
+      const a = m[2].split(',').map(s => s.trim());
+      if (!a.some(arg => arg.includes('$'))) continue;
+      counts[fn]++;
+      if (fn === 'NETINCOME') {
+        assert.ok(a.length >= 7 && a.length <= 9, `${name}: NETINCOME arg count ${a.length}`);
+        assert.equal(a.slice(2,7).join(','),'$B$3,$B$8,$B$6,$B$4,$B$5',`${name}: ${m[0]}`);
+      } else if (fn === 'RETAINEDEARNINGS') {
+        assert.ok(a.length >= 6 && a.length <= 8, `${name}: RETAINEDEARNINGS arg count ${a.length}`);
+        assert.equal(a.slice(1,6).join(','),'$B$3,$B$8,$B$6,$B$4,$B$5',`${name}: ${m[0]}`);
+      } else if (fn === 'CTA') {
+        assert.ok(a.length >= 1 && a.length <= 3, `${name}: CTA arg count ${a.length}`);
+        if (a.length === 3) assert.equal(a.slice(1).join(','),'$B$3,$B$8',`${name}: ${m[0]}`);
+      }
+    }
+  }
+  assert.ok(counts.NETINCOME > 0 && counts.RETAINEDEARNINGS > 0 && counts.CTA > 0, JSON.stringify(counts));
+});
+test('aging template fills standard buckets with v1.13 AGING argument order', () => {
+  const cells = run(block('templates-aging.md','const agingBuckets'));
+  const expectedBuckets = ['current','1-30','31-60','61-90','90+','total'];
+  expectedBuckets.forEach((bucket, i) => {
+    const f = cells.get(`${letter(3+i)}31`);
+    assert.ok(f, `Missing ${letter(3+i)}31`);
+    const m = f.match(/^=XAVI\.AGING\(([^)]+)\)$/);
+    assert.ok(m, f);
+    const a = m[1].split(',');
+    assert.equal(a.length, 11);
+    assert.equal(a[0], '"AR"');
+    assert.equal(a[1], '$A31');
+    assert.equal(a[2], `"${bucket}"`);
+    assert.equal(a.slice(3,6).join(','), '$E$13,$E$14,$E$15');
+    assert.equal(a.slice(6).join(','), '$B$3,$B$4,$B$5,$B$6,$B$8');
+  });
+});
+test('range table reserves A2:B14 (including B13/B14) and G13:H16', () => {
+  const conv = read('_conventions.md');
+  assert.ok(conv.includes('| A2:B14 |'));
+  assert.ok(conv.includes('`B13` = custom segments filter'));
+  assert.ok(conv.includes('`B14` = NetSuite fields filter'));
+  assert.ok(conv.includes('| G13:H16 |'));
+});
+test('cash flow uses ranged balance-sheet movement calls and includes UnbilledRec', () => {
+  const cf = read('templates-cashflow.md');
+  assert.ok(cf.includes('`UnbilledRec`'));
+  assert.ok(cf.includes('| 41 | Operating cash draft = `SUM(C31:C40)` |'));
+  assert.ok(cf.includes('| 52 | Explained net cash change = `C41+C45+C49+C51` |'));
+  assert.ok(cf.includes('| 57 | Unreconciled difference = `C56-C55` |'));
+  assert.ok(cf.includes('=-XAVI.TYPEBALANCE("AcctRec",$E$14,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)'));
+  assert.ok(cf.includes('=XAVI.TYPEBALANCE("AcctPay",$E$14,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)'));
+  assert.ok(cf.includes('=XAVI.NETINCOME($E$14,$E$13,$B$3,$B$8,$B$6,$B$4,$B$5)'));
 });
 test('every packaged local Markdown link resolves', () => {
   for(const f of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith('.md'))) {

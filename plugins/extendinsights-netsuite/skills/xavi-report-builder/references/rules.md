@@ -1,35 +1,54 @@
 # Formula and completion rules
 
-- XAVI period arguments must be literal values or cell references. Compute DATE,
-  TEXT, EDATE, concatenation and arithmetic in helper cells before passing them to
-  XAVI. Refresh All may skip expressions embedded in its arguments.
+- Compute period boundaries in helper cells as the house style and pass those cell
+  references to XAVI. Note that XAVI resolves `DATE`, `DAY`, `EDATE`, `EOMONTH`,
+  `MONTH`, `TEXT`, and `YEAR` inside period arguments, so do not tell users their
+  own formulas using those seven functions are broken; concatenation (`&`) and
+  arithmetic inside period arguments are still unsupported and may be skipped on
+  Refresh All.
 - Use the fiscal dates and reserved ranges in _conventions.md. Do not mix alternate
   filter layouts or hardcode January–December after asking for a fiscal-year start.
-- Pass B3:B6 in every financial XAVI call, including NETINCOME, RETAINEDEARNINGS and
-  CTA. Pass B8 in the accounting-book slot when supported. NAME/TYPE/PARENT are
-  account lookups and do not take segment filters. Formula signatures are in formulas.md.
+- Pass filters and `B8` (accounting book) in the exact positional order shown for
+  each formula in formulas.md — argument order differs across formulas:
+  - `BALANCE`, `TYPEBALANCE`, `BUDGET`, `AGING`: `$B$3,$B$4,$B$5,$B$6,$B$8` (after
+    formula-specific leading args; `BALANCECURRENCY` inserts currency after `$B$3`).
+  - `NETINCOME` and `RETAINEDEARNINGS`: `$B$3,$B$8,$B$6,$B$4,$B$5` (book before
+    class, department, location).
+  - `CTA`: `$B$3,$B$8` only. When a department, location, or class filter is set,
+    place a visible note beside CTA: `"CTA is not filtered by department, location or class"`.
+  - Omit `$B$13` (Custom Segments) and `$B$14` (Fields) from standard template
+    formulas unless the user asked for them (passing them when the per-sheet toggle
+    is off returns an error). When `$B$13`/`$B$14` (or `useSpecialAccount`) are
+    requested, load `formulas.md` for exact slots: `TYPEBALANCE` reserves arg 9 for
+    `useSpecialAccount` (pass `,,$B$13,$B$14` when not using a special account), and
+    `BUDGET` and `CTA` do not accept `customSegment` or `fields`.
+  - `NAME`/`TYPE`/`PARENT` are account lookups and do not take segment filters.
 - Use actual account numbers from the user or loaded COA, stored as text before
   writing values. Financial calls and lookups reference those cells. Account
-  prefixes such as 4* are not universally revenue; use them only when the COA
-  establishes their scope. Summary reports use TYPEBALANCE.
-- Balance-sheet types omit fromPeriod (`,,`). Income/expense calls need both period
-  boundaries. NETINCOME also needs both, including for a single month.
-- BUDGET uses the same single-month DATE-serial helper for both boundaries. Sum
-  individual months for quarters and years. Do not pass a range or text-period
-  string. Keep accountingBook and budgetCategory in their documented positions.
-  Verify a nonblank category/book against a known budget before bulk fill; do not
-  silently discard an unsupported filter.
-- Balance Sheet/Trial Balance: exclude the GL retained earnings account from the
-  equity type total before adding calculated RETAINEDEARNINGS. Obtain the account
+  prefixes such as `4*` are not universally revenue; use them only when the COA
+  establishes their scope. Summary reports use `TYPEBALANCE`.
+- Balance-sheet ending balances **must** omit `fromPeriod` (`,,`); supplying
+  `fromPeriod` on a balance-sheet account or type switches the result to period
+  activity (movement) for that range. Income/expense calls require both period
+  boundaries. `NETINCOME` accepts both boundaries (explicit FY-start helper in
+  templates) or an empty `fromPeriod` for fiscal year-to-date.
+- `BUDGET` accepts a period range (`fromPeriod` through `toPeriod`) for quarter and
+  full-year totals; do not pass a year-only string such as `"2025"`. Keep
+  `accountingBook` (`B8`) and `budgetCategory` (`B7`) in their documented positions
+  (args 8 and 9). Verify a nonblank category/book against a known budget before bulk
+  fill; do not silently discard an unsupported filter.
+- Balance Sheet/Trial Balance: exclude the GL retained earnings account (`B10`) from
+  the `Equity` type total before adding calculated `RETAINEDEARNINGS`. Obtain `B10`
   from the user or COA special-account metadata, inspecting actual column headers.
-  TYPE(account) returns Equity, not a unique retained-earnings type. If the account
-  is unknown, mark the equity section incomplete; do not promise entering an unused
-  input later will fix a formula that never references it.
-- Treat pending cells as unresolved, not as proof of success. #BUSY! can mean a
-  request is in progress; #CALC! may be transient in XAVI but can also be persistent.
-  Re-enter a transient #VALUE! formula once, then diagnose/report persistent errors.
+  `TYPE(account)` returns `Equity`, and `TYPEBALANCE("RetainedEarnings",...)`
+  returns `0` on standard NetSuite accounts, so `B10` remains required. If the
+  account is unknown, mark the equity section incomplete; do not promise entering an
+  unused input later will fix a formula that never references it.
+- Treat pending cells as unresolved, not as proof of success. `#BUSY!` can mean a
+  request is in progress; `#CALC!` may be transient in XAVI but can also be persistent.
+  Re-enter a transient `#VALUE!` formula once, then diagnose/report persistent errors.
   Use bounded waits. Numeric zero is a valid resolved value; errors are not zero.
-- Determine completion from expected numeric cells and error status. COUNTA counts
+- Determine completion from expected numeric cells and error status. `COUNTA` counts
   errors and formulas and cannot prove that asynchronous requests finished.
 - Reapply final formatting after resolution because XAVI may replace number formats.
   If the wait expires, report pending cells and arrange the final pass when resolved.
