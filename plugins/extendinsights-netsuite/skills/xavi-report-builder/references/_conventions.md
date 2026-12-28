@@ -11,7 +11,7 @@ so XAVI reads ordinary cell references. Use a separate new worksheet for each re
 | A2:B14 | Labeled inputs; never merge or put a subtitle over these cells |
 | D2:O6 | Monthly period helpers |
 | D8:G11 | Quarterly period helpers |
-| D13:E16 | As-of and fiscal-period helpers (Cash Flow and Aging define their own labels in D13:D15) |
+| D13:E16 | As-of and fiscal-period helpers (Cash Flow defines D13:D15; Aging defines D13:D16) |
 | G13:H16 | Optional text-period equivalents (reserved for dashboards when needed) |
 | Row 28 | Subtitle / period / scope |
 | Row 30 | Report column headers (Dashboard exception: KPI cards occupy rows 30–41, detail header on row 45) |

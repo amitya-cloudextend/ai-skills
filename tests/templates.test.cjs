@@ -241,9 +241,37 @@ test('every NETINCOME, RETAINEDEARNINGS, and CTA formula across references match
   );
 });
 
-test('aging template fills standard buckets with v1.13 AGING argument order and protects E14 text format', () => {
+test('aging template fills standard buckets with v1.13 AGING argument order, protects E14 text format, and normalizes E16 recon period', () => {
   const agingDoc = read('templates-aging.md');
   assert.ok(agingDoc.includes('`E14` (format as `@` text before writing via `.values`)'));
+  assert.ok(agingDoc.includes('=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)'));
+  const e16Match = agingDoc.match(/`E16` \(formula\): `(=[^`]+)`/);
+  assert.ok(e16Match, 'Missing E16 recon period formula in templates-aging.md');
+  const evalRecon = b12 => {
+    const expr = e16Match[1].slice(1)
+      .replaceAll('$B$12', 'b12')
+      .replaceAll('=', '===');
+    return vm.runInNewContext(expr, {
+      b12,
+      TODAY: () => new Date(Date.UTC(2026, 11, 28)),
+      IF: (cond, a, b) => (cond ? a : b),
+      OR: (...vals) => vals.some(Boolean),
+      LOWER: v => String(v).toLowerCase(),
+      ISNUMBER: v => v instanceof Date || typeof v === 'number',
+      YEAR: d => (d instanceof Date ? d.getUTCFullYear() : NaN),
+      MONTH: d => (d instanceof Date ? d.getUTCMonth() + 1 : NaN),
+      DATE: (y, m, d) => new Date(Date.UTC(y, m - 1, d)),
+      LEFT: (s, n) => String(s).slice(0, n),
+      MID: (s, start, len) => String(s).slice(start - 1, start - 1 + len),
+      VALUE: s => Number(s)
+    });
+  };
+  assert.equal(iso(evalRecon('')), '2026-12-01');
+  assert.equal(iso(evalRecon('today')), '2026-12-01');
+  assert.equal(iso(evalRecon('TODAY')), '2026-12-01');
+  assert.equal(iso(evalRecon(new Date(Date.UTC(2026, 2, 15)))), '2026-03-01');
+  assert.equal(iso(evalRecon('2026-03-15')), '2026-03-01');
+
   const cells = run(block('templates-aging.md', 'const agingBuckets'));
   const expectedBuckets = ['current', '1-30', '31-60', '61-90', '90+', 'total'];
   expectedBuckets.forEach((bucket, i) => {

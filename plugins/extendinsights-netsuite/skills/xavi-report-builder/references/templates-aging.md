@@ -17,10 +17,11 @@ Use the shared reserved layout (`A2:B14`):
 - `B3:B6` = Subsidiary, Department, Location, Class; `B8` = Accounting Book (optional)
 - `B12` = As-of date (Excel date serial preferred; blank defaults `E13` to `"today"`; `YYYY-MM-DD` or `"today"` also accepted if typed explicitly)
 - `B13:B14` = Custom Segments / Fields (omit from formulas unless requested)
-- `D13:E15` helpers:
+- `D13:E16` helpers:
   - `D13`: `As-of date` | `E13` (formula): `=IF($B$12="","today",$B$12)`
   - `D14`: `Age as of` | `E14` (format as `@` text before writing via `.values`): `today` (or ISO date `YYYY-MM-DD` if the user requests historical bucket measurement; `@` prevents Excel from auto-parsing `YYYY-MM-DD` into a date serial)
   - `D15`: `Aging basis` | `E15` (plain text via `.values`): `dueDate` (or `transactionDate`)
+  - `D16`: `Recon period` | `E16` (formula): `=IF(OR($B$12="",LOWER($B$12)="today"),DATE(YEAR(TODAY()),MONTH(TODAY()),1),IF(ISNUMBER($B$12),DATE(YEAR($B$12),MONTH($B$12),1),DATE(VALUE(LEFT($B$12,4)),VALUE(MID($B$12,6,2)),1)))`
 
 ## Layout
 
@@ -58,11 +59,10 @@ Seed `C31` first and confirm numeric resolution before bulk filling the entity l
 If `XAVI.AGING` returns `#VALUE!` or `#NAME?` on first use, follow the 1.13+ version
 check and reload step in [formulas.md](formulas.md). Note that **Drill Down** works
 on `BALANCE`, `BALANCECURRENCY`, and `TYPEBALANCE` only — not `AGING`. Reconcile total
-AR/AP against `TYPEBALANCE("AcctRec",,...)` or `TYPEBALANCE("AcctPay",,...)` using an
-accounting-period date serial or NetSuite period name — never `"today"` or raw ISO
-text: when `B12` is blank or `"today"`, pass `DATE(YEAR(TODAY()),MONTH(TODAY()),1)`;
-when `B12` is an ISO text date (`YYYY-MM-DD`), convert it to its first-of-month
-`DATE(...)` serial (or matching NetSuite period name). Note that a mid-month `B12`
-cuts off `XAVI.AGING` on that day while `TYPEBALANCE` reflects the full accounting
-period, so later same-month transactions cause a normal difference. Disclose any
-unincluded entities or open credits.
+AR/AP against `=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)` (or
+`"AcctPay"` for AP) using helper cell `$E$16` — never pass `"today"`, raw ISO text,
+or an inline `TODAY()` expression directly into `TYPEBALANCE` (for non-calendar
+NetSuite calendars, pass the matching NetSuite period name instead). Note that a
+mid-month `B12` cuts off `XAVI.AGING` on that day while `TYPEBALANCE` reflects the
+full accounting period, so later same-month transactions cause a normal difference.
+Disclose any unincluded entities or open credits.
