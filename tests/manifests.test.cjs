@@ -64,13 +64,13 @@ test('plugin and marketplace manifests are valid JSON, omit displayName, match p
       assert.ok(fmMatch, `missing YAML frontmatter in ${skillMdPath}`);
       const frontmatter = fmMatch[1];
 
-      const nameMatch = frontmatter.match(/^name:\s*(.+?)\s*$/m);
+      const nameMatch = frontmatter.match(/^name:[ \t]*(.+?)[ \t]*$/m);
       assert.ok(nameMatch, `missing frontmatter name in ${skillMdPath}`);
       const declaredName = nameMatch[1].replace(/^['"]|['"]$/g, '');
       assert.equal(declaredName, dir.name, `frontmatter name must match skill directory in ${skillMdPath}`);
 
       const descMatch = frontmatter.match(
-        /^description:\s*(?:[>|][+-]?\r?\n((?:[ \t]+\S.*\r?\n?)+)|(\S.*))$/m,
+        /^description:[ \t]*(?:[>|][+-]?[ \t]*\r?\n((?:[ \t]+\S.*\r?\n?)+)|(?![>|][+-]?[ \t]*$)(\S.*))$/m,
       );
       assert.ok(descMatch, `missing non-empty frontmatter description in ${skillMdPath}`);
       const rawDesc = (descMatch[1] ?? descMatch[2]).trim().replace(/^['"]|['"]$/g, '').trim();
