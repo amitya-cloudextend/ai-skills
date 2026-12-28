@@ -47,10 +47,8 @@ unless Custom Segments or Fields filtering was requested):
 ### Formula-specific notes
 
 - **Accounting book (`B8`):** Optional; leave empty to default to the Primary Book.
-  Base-book and non-OneWorld accounts are handled automatically.
-- **Dimension filters (`B4:B6`):** Accept comma-separated names or IDs (e.g.
-  `Sales, Marketing`), append ` (Consolidated)` after a name to include children, or
-  pass `XAVI_NULL` alone (never mixed with other values) for unassigned transactions.
+- **Dimension filters (`B4:B6`):** Accept a single name or ID; append
+  ` (Consolidated)` after a name to include children.
 - **Custom Segments (`customSegment`, `B13`):** Penultimate argument on `BALANCE`,
   `BALANCECURRENCY`, `TYPEBALANCE`, `NETINCOME`, `RETAINEDEARNINGS`, and `AGING`
   (not supported on `BUDGET` or `CTA`). Cell text format:

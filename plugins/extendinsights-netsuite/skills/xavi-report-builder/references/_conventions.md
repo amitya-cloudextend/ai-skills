@@ -36,11 +36,10 @@ Inputs:
 - `B13` = custom segments filter (optional; reserved — omit from formulas unless requested)
 - `B14` = NetSuite fields filter (optional; reserved — omit from formulas unless requested)
 
-Only expose applicable inputs. Dimension filters (`B4:B6`) support comma-separated
-names or IDs (`Sales, Marketing`), ` (Consolidated)` suffix to include children, and
-standalone `XAVI_NULL` for unassigned transactions (never mixed with other values).
-For `B13` (Custom Segments) and `B14` (Fields), direct the user to populate the cell
-via the corresponding XAVI task pane screen and enable the per-sheet toggle.
+Only expose applicable inputs. Dimension filters (`B4:B6`) accept a single name or
+ID and support the ` (Consolidated)` suffix to include children. For `B13` (Custom
+Segments) and `B14` (Fields), direct the user to populate the cell via the
+corresponding XAVI task pane screen and enable the per-sheet toggle.
 
 When `B9` (FY start month) is not January, always ask whether fiscal years are named
 by their start year or end year before writing titles and column labels (e.g. does
