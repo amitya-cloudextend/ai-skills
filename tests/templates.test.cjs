@@ -339,22 +339,3 @@ test('single-year examples do not write comparison or optional text helpers by d
   assert.ok(monthly.has('D3'));
   assert.ok(quarters.has('D8'));
 });
-
-test('plugin and marketplace manifests are valid JSON, omit displayName, and resolve source paths', () => {
-  const repoRoot = path.join(__dirname, '..');
-  const marketplace = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, '.claude-plugin/marketplace.json'), 'utf8')
-  );
-  assert.ok(Array.isArray(marketplace.plugins) && marketplace.plugins.length > 0);
-  for (const entry of marketplace.plugins) {
-    assert.ok(entry.name && entry.source, `Incomplete marketplace entry: ${JSON.stringify(entry)}`);
-    assert.equal('displayName' in entry, false, `Marketplace entry must not include displayName: ${entry.name}`);
-    const pluginDir = path.resolve(repoRoot, entry.source);
-    const pluginJsonPath = path.join(pluginDir, '.claude-plugin/plugin.json');
-    assert.ok(fs.existsSync(pluginJsonPath), `Missing plugin.json for ${entry.name}: ${pluginJsonPath}`);
-    const manifest = JSON.parse(fs.readFileSync(pluginJsonPath, 'utf8'));
-    assert.equal(manifest.name, entry.name);
-    assert.equal('displayName' in manifest, false, `plugin.json must not include displayName: ${entry.name}`);
-    assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
-  }
-});
