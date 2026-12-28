@@ -32,12 +32,12 @@ Inputs:
 - `B9` = FY start month (1–12)
 - `B10` = retained earnings GL account
 - `B11` = prior fiscal start year for comparisons (or To/as-of date for Trial Balance)
-- `B12` = as-of / last-closed month (or aging as-of date) as an Excel date serial
+- `B12` = as-of / last-closed month as an Excel date serial (Aging also accepts blank for today, `YYYY-MM-DD`, or `"today"`)
 - `B13` = custom segments filter (optional; reserved — omit from formulas unless requested)
 - `B14` = NetSuite fields filter (optional; reserved — omit from formulas unless requested)
 
 Only expose applicable inputs. Dimension filters (`B4:B6`) support comma-separated
-multi-values (`Sales, Marketing`), ` (Consolidated)` suffix to include children, and
+names or IDs (`Sales, Marketing`), ` (Consolidated)` suffix to include children, and
 standalone `XAVI_NULL` for unassigned transactions (never mixed with other values).
 For `B13` (Custom Segments) and `B14` (Fields), direct the user to populate the cell
 via the corresponding XAVI task pane screen and enable the per-sheet toggle.
@@ -65,10 +65,11 @@ const months = Array.from({length: 12}, (_, i) => `=DATE($B$2,$B$9+${i},1)`);
 const priorMonths = Array.from({length: 12}, (_, i) => `=DATE($B$11,$B$9+${i},1)`);
 sheet.getRange("D3:O3").formulas = [months];
 if (includePriorYear) sheet.getRange("D4:O4").formulas = [priorMonths];
-// Optional: write D5:O6 only when text equivalents are explicitly needed.
-const helperCols = Array.from({length: 12}, (_, i) => String.fromCharCode(68+i));
-sheet.getRange("D5:O5").formulas = [helperCols.map(c => `=TEXT(${c}3,"mmm-yyyy")`)];
-if (includePriorYear) sheet.getRange("D6:O6").formulas = [helperCols.map(c => `=TEXT(${c}4,"mmm-yyyy")`)];
+if (includeTextHelpers) {
+  const helperCols = Array.from({length: 12}, (_, i) => String.fromCharCode(68 + i));
+  sheet.getRange("D5:O5").formulas = [helperCols.map(c => `=TEXT(${c}3,"mmm-yyyy")`)];
+  if (includePriorYear) sheet.getRange("D6:O6").formulas = [helperCols.map(c => `=TEXT(${c}4,"mmm-yyyy")`)];
+}
 ```
 
 Set `includePriorYear` to true only for a comparison with a valid `B11` year.
@@ -116,7 +117,7 @@ Values: `#,##0_);(#,##0);"-"`; percentages: `0%;(0%)`. No currency symbols or de
 Hide gridlines, shade editable inputs `#EBF3FF`, keep ordinary data cells white.
 Subtotals bold with a top border; final totals bold with a double bottom border.
 Percentage totals are ratios of aggregated amounts, never sums of percentages.
-Allow manual width adjustment after data resolves. See formatting.md for details.
+Allow manual width adjustment after data resolves. See [formatting.md](formatting.md) for details.
 
 Notes describe methodology, scope, and limitations without hardcoded amounts. Use
 cell references for any figures. Describe reconciliation honestly: a balancing plug

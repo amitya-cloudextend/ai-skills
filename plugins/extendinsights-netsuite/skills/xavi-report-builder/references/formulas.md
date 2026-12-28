@@ -126,8 +126,8 @@ fiscal years unless verified in the user's account; Excel date serials resolve
 reliably.
 
 When `XAVI.AGING`, `fields`, `customSegment`, or `useSpecialAccount` errors on first
-use, the first troubleshooting step is: check your XAVI add-in version (bottom of the
-left Main Menu drawer — requires **1.13 or later**) and reload the add-in.
+use, first confirm the add-in is **1.13 or later** (see top of this file) and reload
+the add-in.
 
 | Result | Response |
 |---|---|

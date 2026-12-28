@@ -54,14 +54,17 @@ How updates reach users depends on the surface:
 ai-skills/
 ├── .claude-plugin/
 │   └── marketplace.json                  # Marketplace catalog — lists one plugin per connector
-└── plugins/
-    └── extendinsights-netsuite/
-        ├── .claude-plugin/
-        │   └── plugin.json               # Plugin manifest (name, version, author, etc.)
-        └── skills/
-            └── xavi-report-builder/
-                ├── SKILL.md               # Skill instructions Claude follows
-                └── references/            # Supporting reference docs loaded on demand
+├── plugins/
+│   └── extendinsights-netsuite/
+│       ├── .claude-plugin/
+│       │   └── plugin.json               # Plugin manifest (name, version, author, etc.)
+│       └── skills/
+│           └── xavi-report-builder/
+│               ├── SKILL.md              # Skill instructions Claude follows
+│               └── references/           # Supporting reference docs loaded on demand
+└── tests/
+    ├── templates.test.cjs                # Deterministic template & formula invariant tests
+    └── agent-scenarios.md                # Live Excel/NetSuite manual evaluation scenarios
 ```
 
 **Grain of separation: one plugin per connector**, not per platform. `extendinsights-netsuite`

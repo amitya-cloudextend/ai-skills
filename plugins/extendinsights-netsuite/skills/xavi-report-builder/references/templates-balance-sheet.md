@@ -103,5 +103,5 @@ order, and requires rebuilding/rechecking subtotal references. Numeric zero only
 never remove error/pending cells. Retain a way to regenerate from the full COA.
 
 If the user explicitly asks for the built-in task pane report instead of a Claude
-build, point them to **Quick Start → Reports → Trial Balance Report** (or **Balance
-Sheet** with **Compare periods**).
+build, see the **Trial Balance Report** and **Balance Sheet** entries in
+[report-templates.md](report-templates.md).

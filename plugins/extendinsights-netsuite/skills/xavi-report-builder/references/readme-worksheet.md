@@ -1,7 +1,7 @@
 # README worksheet
 
 After a build, create `README` or append a report section without overwriting existing
-content. Use the null-safe append procedure in office-js-notes.md. If sheet creation
+content. Use the null-safe append procedure in [office-js-notes.md](office-js-notes.md). If sheet creation
 is unavailable, place the documentation below all report/chart ranges or deliver it
 in chat when there is no workbook access.
 

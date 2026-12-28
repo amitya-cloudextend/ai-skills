@@ -76,5 +76,5 @@ Use a clustered column chart, explicit series-by-columns, and exclude FY and
 percentage columns. Respect any selected-account scope in chart title and README.
 
 If the user explicitly asks for the built-in task pane report instead of a Claude
-build, point them to **Quick Start → Reports → Budget Report** or **Budget vs Actual**
-(which defaults to the NetSuite budget category).
+build, see the **Budget Report / Budget vs Actual** entry in
+[report-templates.md](report-templates.md).

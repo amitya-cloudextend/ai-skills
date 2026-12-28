@@ -1,8 +1,8 @@
 # A/R and A/P Aging
 
 Requires **XAVI add-in 1.13 or later** (available to every licensed customer). Build
-this report directly by default; point to **Quick Start → Reports → A/R Aging** or
-**A/P Aging** only if the user asks for the built-in task pane report.
+this report directly by default; see [report-templates.md](report-templates.md) for
+the optional built-in task pane alternative if the user asks for it.
 
 ## Inputs and helpers
 
@@ -15,11 +15,11 @@ optional `ageAsOf` date (defaults to today), `agingBasis` (`dueDate` default, or
 
 Use the shared reserved layout (`A2:B14`):
 - `B3:B6` = Subsidiary, Department, Location, Class; `B8` = Accounting Book (optional)
-- `B12` = As-of date (`YYYY-MM-DD`, Excel date serial, or `"today"`)
+- `B12` = As-of date (Excel date serial preferred; blank defaults `E13` to `"today"`; `YYYY-MM-DD` or `"today"` also accepted if typed explicitly)
 - `B13:B14` = Custom Segments / Fields (omit from formulas unless requested)
 - `D13:E15` helpers:
   - `D13`: `As-of date` | `E13` (formula): `=IF($B$12="","today",$B$12)`
-  - `D14`: `Age as of` | `E14` (plain text via `.values`): `today` (or ISO date `YYYY-MM-DD` if the user requests historical bucket measurement)
+  - `D14`: `Age as of` | `E14` (format as `@` text before writing via `.values`): `today` (or ISO date `YYYY-MM-DD` if the user requests historical bucket measurement; `@` prevents Excel from auto-parsing `YYYY-MM-DD` into a date serial)
   - `D15`: `Aging basis` | `E15` (plain text via `.values`): `dueDate` (or `transactionDate`)
 
 ## Layout
@@ -55,10 +55,14 @@ check row comparing `SUM(C..G)` to `H` (`total`) per entity or at the grand tota
 ## Verification and notes
 
 Seed `C31` first and confirm numeric resolution before bulk filling the entity list.
-If `XAVI.AGING` returns `#VALUE!` or `#NAME?` on first use, check the XAVI add-in
-version (bottom of the left Main Menu drawer — requires `1.13+`) and reload the
-add-in. Note that **Drill Down** works on `BALANCE`, `BALANCECURRENCY`, and
-`TYPEBALANCE` only — not `AGING`. Reconcile total AR/AP against `TYPEBALANCE("AcctRec",,...)` or
-`TYPEBALANCE("AcctPay",,...)` using an accounting-period date or NetSuite period name
-(not `"today"` — when `B12` is blank, use `DATE(YEAR(TODAY()),MONTH(TODAY()),1)` for
-the `TYPEBALANCE` check), and disclose any unincluded entities or open credits.
+If `XAVI.AGING` returns `#VALUE!` or `#NAME?` on first use, follow the 1.13+ version
+check and reload step in [formulas.md](formulas.md). Note that **Drill Down** works
+on `BALANCE`, `BALANCECURRENCY`, and `TYPEBALANCE` only — not `AGING`. Reconcile total
+AR/AP against `TYPEBALANCE("AcctRec",,...)` or `TYPEBALANCE("AcctPay",,...)` using an
+accounting-period date serial or NetSuite period name — never `"today"` or raw ISO
+text: when `B12` is blank or `"today"`, pass `DATE(YEAR(TODAY()),MONTH(TODAY()),1)`;
+when `B12` is an ISO text date (`YYYY-MM-DD`), convert it to its first-of-month
+`DATE(...)` serial (or matching NetSuite period name). Note that a mid-month `B12`
+cuts off `XAVI.AGING` on that day while `TYPEBALANCE` reflects the full accounting
+period, so later same-month transactions cause a normal difference. Disclose any
+unincluded entities or open credits.

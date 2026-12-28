@@ -75,13 +75,17 @@ references before writing. If a rule conflicts with a template, preserve the rul
 
 ## Repair reports built by v1.0.2
 
-When opening a workbook that already contains XAVI formulas, scan for two v1.0.2
+When opening a workbook that already contains XAVI formulas, scan for v1.0.2
 argument-order bugs before editing:
-1. `XAVI.NETINCOME` passing `subsidiary, department, location, class` after the
-   periods (instead of `subsidiary, accountingBook, class, department, location`).
-   Edge case: a 4-arg `NETINCOME` whose 4th argument is an accounting book is already
-   correct — check the referenced cell's label and ask the user when unclear.
-2. `XAVI.BUDGET` passing the budget category in the accounting-book slot (arg 8
+1. `XAVI.NETINCOME` or `XAVI.RETAINEDEARNINGS` passing `subsidiary, department,
+   location, class` after the period(s) (instead of `subsidiary, accountingBook,
+   class, department, location`). Edge case: a 4-arg `NETINCOME` or 3-arg
+   `RETAINEDEARNINGS` whose final argument is an accounting book is already correct
+   — check the referenced cell's label and ask the user when unclear.
+2. `XAVI.CTA` passing more than 3 arguments (v1.0.2 passed `B3:B6`; keep only
+   `period, subsidiary, accountingBook` and add the visible dept/loc/class caveat
+   note beside CTA when any of those filters is set).
+3. `XAVI.BUDGET` passing the budget category in the accounting-book slot (arg 8
    instead of arg 9).
 
 Report findings in plain words with sheet name and cell count, and **ask before

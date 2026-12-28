@@ -1,6 +1,6 @@
 {
   "name": "extendinsights-netsuite",
-  "description": "Claude skills for ExtendInsights Financial Reporting (XAVI) on NetSuite \u2014 build NetSuite-connected financial reports directly in Excel.",
+  "description": "Claude skills for ExtendInsights Financial Reporting (XAVI) on NetSuite — build NetSuite-connected financial reports directly in Excel.",
   "version": "1.1.0",
   "author": {
     "name": "CloudExtend by Celigo",

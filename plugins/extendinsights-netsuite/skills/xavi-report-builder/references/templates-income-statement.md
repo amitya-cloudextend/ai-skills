@@ -92,8 +92,7 @@ a subtraction, not a sum of positive expenses. Reconcile Net Income with
 wildcard.
 
 If the user explicitly asks for the built-in task pane route instead of a Claude
-build, point them to **Quick Start → Reports → Income Statement** (which includes a
-Fiscal year picker and a **Compare periods** option; **CFO Flash Report** is also
-under **Quick Start → Reports**). Inspect its resulting layout before styling or
-adding formulas; it does not necessarily use this skill's reserved ranges. Preserve
-working formulas.
+build, see the **Income Statement** and **CFO Flash Report** entries in
+[report-templates.md](report-templates.md). Inspect its resulting layout before
+styling or adding formulas; it does not necessarily use this skill's reserved ranges.
+Preserve working formulas.

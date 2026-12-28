@@ -6,10 +6,10 @@
   own formulas using those seven functions are broken; concatenation (`&`) and
   arithmetic inside period arguments are still unsupported and may be skipped on
   Refresh All.
-- Use the fiscal dates and reserved ranges in _conventions.md. Do not mix alternate
+- Use the fiscal dates and reserved ranges in [_conventions.md](_conventions.md). Do not mix alternate
   filter layouts or hardcode January–December after asking for a fiscal-year start.
 - Pass filters and `B8` (accounting book) in the exact positional order shown for
-  each formula in formulas.md — argument order differs across formulas:
+  each formula in [formulas.md](formulas.md) — argument order differs across formulas:
   - `BALANCE`, `TYPEBALANCE`, `BUDGET`, `AGING`: `$B$3,$B$4,$B$5,$B$6,$B$8` (after
     formula-specific leading args; `BALANCECURRENCY` inserts currency after `$B$3`).
   - `NETINCOME` and `RETAINEDEARNINGS`: `$B$3,$B$8,$B$6,$B$4,$B$5` (book before

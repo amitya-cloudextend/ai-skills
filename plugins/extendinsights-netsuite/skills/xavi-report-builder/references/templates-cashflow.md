@@ -62,4 +62,4 @@ and book for every call. Format row 57 red if nonzero. Document the draft status
 adjustments, unresolved differences, and source verification in README and notes.
 
 If the user explicitly asks for the built-in task pane report instead of a Claude
-build, point them to **Quick Start → Reports → Cash Flow Statement**.
+build, see the **Cash Flow Statement** entry in [report-templates.md](report-templates.md).
