@@ -257,8 +257,9 @@ test('every NETINCOME, RETAINEDEARNINGS, and CTA formula and signature across re
 
 test('aging template fills standard buckets with v1.13 AGING argument order, protects E14 text format, prompts on historical B12, and normalizes E16 recon period', () => {
   const agingDoc = read('templates-aging.md');
-  assert.ok(agingDoc.includes('`E14` (format as `@` text before writing via `.values`)'));
-  assert.ok(agingDoc.includes('whenever the user specifies a historical `B12` date, explicitly ask'));
+  const agingNormalized = agingDoc.replace(/\s+/g, ' ');
+  assert.ok(agingNormalized.includes('`E14` (format as `@` text before writing via `.values`)'));
+  assert.ok(agingNormalized.includes('whenever the user specifies a historical `B12` date, explicitly ask'));
   assert.ok(agingDoc.includes('=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)'));
   const e16Match = agingDoc.match(/`E16` \(formula\): `(=[^`]+)`/);
   assert.ok(e16Match, 'Missing E16 recon period formula in templates-aging.md');
@@ -357,19 +358,16 @@ test('single-year examples do not write comparison or optional text helpers by d
 
 test('SKILL.md v1.0.2 repair flow guards arg-order fixes, ambiguous arity, confirmation, and logic-bug rebuilds', () => {
   const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
-  const sectionMatch = skill.match(/## Repair reports built by v1\.0\.2\r?\n([\s\S]*?)(?=\r?\n## )/);
+  const sectionMatch = skill.match(/## Repair reports built by v1\.0\.2\r?\n([\s\S]*?)(?=\r?\n## |$)/);
   assert.ok(sectionMatch, 'Missing ## Repair reports built by v1.0.2 section in SKILL.md');
-  const repair = sectionMatch[1];
+  const repair = sectionMatch[1].replace(/\s+/g, ' ');
 
   assert.ok(repair.includes('`XAVI.NETINCOME` or `XAVI.RETAINEDEARNINGS`'));
-  assert.ok(repair.includes('4-arg `NETINCOME` or 3-arg'));
-  assert.ok(repair.includes('`RETAINEDEARNINGS`'));
+  assert.ok(repair.includes('4-arg `NETINCOME` or 3-arg `RETAINEDEARNINGS`'));
   assert.ok(repair.includes('ask the user when unclear'));
   assert.ok(repair.includes('`XAVI.CTA` passing more than 3 arguments'));
   assert.ok(repair.includes('`XAVI.BUDGET` passing the budget category in the accounting-book slot'));
-  assert.ok(repair.includes('**ask before'));
-  assert.ok(repair.includes('changing anything**'));
-  assert.ok(repair.includes('Never rewrite'));
-  assert.ok(repair.includes('silently'));
+  assert.ok(repair.includes('**ask before changing anything**'));
+  assert.ok(repair.includes('Never rewrite silently'));
   assert.ok(repair.includes('do **not** patch those logic issues in place'));
 });

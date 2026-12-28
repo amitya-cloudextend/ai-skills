@@ -73,6 +73,8 @@ test('plugin and marketplace manifests are valid JSON, omit displayName, match p
         /^description:\s*(?:[>|][+-]?\r?\n((?:[ \t]+\S.*\r?\n?)+)|(\S.*))$/m,
       );
       assert.ok(descMatch, `missing non-empty frontmatter description in ${skillMdPath}`);
+      const rawDesc = (descMatch[1] ?? descMatch[2]).trim().replace(/^['"]|['"]$/g, '').trim();
+      assert.ok(rawDesc.length > 0, `frontmatter description must be non-empty in ${skillMdPath}`);
     }
   }
 
