@@ -1,0 +1,31 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run template tests (UTC)
+        run: node --test tests/*.test.cjs
+
+      - name: Run template tests (America/Los_Angeles)
+        env:
+          TZ: America/Los_Angeles
+        run: node --test tests/*.test.cjs
