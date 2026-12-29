@@ -218,84 +218,111 @@ test('balance-sheet includes UnbilledRec and equity formulas match per-formula a
 });
 
 test('every formula call and signature across references matches v1.13 argument order', () => {
+  const FORMULA_SPECS = {
+    NETINCOME: {
+      signature: 'fromPeriod,toPeriod,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
+      minCalls: 1,
+      checkCall: (name, args, normalized, raw) => {
+        assert.ok(args.length >= 7 && args.length <= 9, `${name}: NETINCOME arg count ${args.length}`);
+        const expectedSub = name === 'templates-dashboard.md' && normalized[2] === 'C30' ? 'C30' : 'B3';
+        assert.equal(normalized.slice(2, 7).join(','), `${expectedSub},B8,B6,B4,B5`, `${name}: ${raw}`);
+      }
+    },
+    RETAINEDEARNINGS: {
+      signature: 'period,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
+      minCalls: 1,
+      checkCall: (name, args, normalized, raw) => {
+        assert.ok(args.length >= 6 && args.length <= 8, `${name}: RETAINEDEARNINGS arg count ${args.length}`);
+        assert.equal(normalized.slice(1, 6).join(','), 'B3,B8,B6,B4,B5', `${name}: ${raw}`);
+      }
+    },
+    CTA: {
+      signature: 'period,[subsidiary],[accountingBook]',
+      minCalls: 1,
+      checkCall: (name, args, normalized, raw) => {
+        assert.ok(args.length >= 1 && args.length <= 3, `${name}: CTA arg count ${args.length}`);
+        if (args.length >= 2) assert.equal(normalized[1], 'B3', `${name}: ${raw}`);
+        if (args.length === 3) assert.equal(normalized[2], 'B8', `${name}: ${raw}`);
+      }
+    },
+    BUDGET: {
+      signature: 'account,fromPeriod,toPeriod,[subsidiary],[department],[location],[class],[accountingBook],[budgetCategory]',
+      minCalls: 1,
+      checkCall: (name, args, normalized, raw) => {
+        assert.equal(args.length, 9, `${name}: BUDGET arg count ${args.length}`);
+        assert.equal(normalized.slice(3, 9).join(','), 'B3,B4,B5,B6,B8,B7', `${name}: ${raw}`);
+      }
+    },
+    AGING: {
+      signature: 'type,entity,bucket,[asOfDate],[ageAsOf],[agingBasis],[subsidiary],[department],[location],[class],[accountingBook],[customSegment],[fields]',
+      minCalls: 1,
+      checkCall: (name, args, normalized, raw) => {
+        assert.ok(args.length >= 11 && args.length <= 13, `${name}: AGING arg count ${args.length}`);
+        const expectedSub = name === 'templates-aging.md' && normalized[6] === 'C31' ? 'C31' : 'B3';
+        assert.equal(normalized.slice(6, 11).join(','), `${expectedSub},B4,B5,B6,B8`, `${name}: ${raw}`);
+      }
+    },
+    TYPEBALANCE: {
+      signature: 'accountType,fromPeriod,toPeriod,[subsidiary],[department],[location],[class],[accountingBook],[useSpecialAccount],[customSegment],[fields]',
+      minCalls: 1,
+      checkCall: (name, args, normalized, raw) => {
+        assert.ok(args.length >= 8 && args.length <= 11, `${name}: TYPEBALANCE arg count ${args.length}`);
+        const expectedSub = name === 'templates-dashboard.md' && normalized[3] === 'C30' ? 'C30' : 'B3';
+        assert.equal(normalized.slice(3, 8).join(','), `${expectedSub},B4,B5,B6,B8`, `${name}: ${raw}`);
+      }
+    },
+    BALANCE: {
+      signature: 'account,fromPeriod,toPeriod,[subsidiary],[department],[location],[class],[accountingBook],[customSegment],[fields]',
+      minCalls: 1,
+      checkCall: (name, args, normalized, raw) => {
+        assert.ok(args.length >= 8 && args.length <= 10, `${name}: BALANCE arg count ${args.length}`);
+        assert.equal(normalized.slice(3, 8).join(','), 'B3,B4,B5,B6,B8', `${name}: ${raw}`);
+      }
+    },
+    BALANCECURRENCY: {
+      signature: 'account,fromPeriod,toPeriod,[subsidiary],[currency],[department],[location],[class],[accountingBook],[customSegment],[fields]',
+      minCalls: 0,
+      checkCall: (name, args, normalized, raw) => {
+        assert.ok(args.length >= 9 && args.length <= 11, `${name}: BALANCECURRENCY arg count ${args.length}`);
+        assert.equal(normalized[3], 'B3', `${name}: ${raw}`);
+        assert.equal(normalized.slice(5, 9).join(','), 'B4,B5,B6,B8', `${name}: ${raw}`);
+      }
+    }
+  };
+
   const refDir = path.join(root, 'references');
   const files = fs.readdirSync(refDir).filter(file => file.endsWith('.md'));
-  const formulaCounts = {
-    NETINCOME: 0,
-    RETAINEDEARNINGS: 0,
-    CTA: 0,
-    BUDGET: 0,
-    AGING: 0,
-    TYPEBALANCE: 0
-  };
-  const signatureCounts = {
-    NETINCOME: 0,
-    RETAINEDEARNINGS: 0,
-    CTA: 0,
-    BUDGET: 0,
-    AGING: 0,
-    TYPEBALANCE: 0
-  };
-  const expectedSignatures = {
-    NETINCOME: 'fromPeriod,toPeriod,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
-    RETAINEDEARNINGS: 'period,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
-    CTA: 'period,[subsidiary],[accountingBook]',
-    BUDGET: 'account,fromPeriod,toPeriod,[subsidiary],[department],[location],[class],[accountingBook],[budgetCategory]',
-    AGING: 'type,entity,bucket,[asOfDate],[ageAsOf],[agingBasis],[subsidiary],[department],[location],[class],[accountingBook],[customSegment],[fields]',
-    TYPEBALANCE: 'accountType,fromPeriod,toPeriod,[subsidiary],[department],[location],[class],[accountingBook],[useSpecialAccount],[customSegment],[fields]'
-  };
+  const formulaNames = Object.keys(FORMULA_SPECS);
+  const formulaCounts = Object.fromEntries(formulaNames.map(fn => [fn, 0]));
+  const signatureCounts = Object.fromEntries(formulaNames.map(fn => [fn, 0]));
+  const callPattern = new RegExp(`(=[-+]?|(?<=\\))[-+])?XAVI\\.(${formulaNames.join('|')})\\(([^)]+)\\)`, 'g');
+  let negatedOrCompoundCalls = 0;
 
   for (const name of files) {
     const text = read(name);
-    for (const match of text.matchAll(/(=)?XAVI\.(NETINCOME|RETAINEDEARNINGS|CTA|BUDGET|AGING|TYPEBALANCE)\(([^)]+)\)/g)) {
-      const isFormulaCall = Boolean(match[1]);
+    for (const match of text.matchAll(callPattern)) {
+      const prefix = match[1];
       const fn = match[2];
+      const spec = FORMULA_SPECS[fn];
       const args = match[3].split(',').map(arg => arg.trim());
-      if (!isFormulaCall) {
-        if (name === 'formulas.md' && args[0] === expectedSignatures[fn].split(',')[0]) {
+      if (!prefix) {
+        if (name === 'formulas.md' && args[0] === spec.signature.split(',')[0]) {
           signatureCounts[fn]++;
-          assert.equal(args.join(','), expectedSignatures[fn], `${name}: ${match[0]}`);
+          assert.equal(args.join(','), spec.signature, `${name}: ${match[0]}`);
         }
         continue;
       }
+      if (prefix !== '=') negatedOrCompoundCalls++;
       const normalized = args.map(arg => arg.replaceAll('$', ''));
       formulaCounts[fn]++;
-      if (fn === 'NETINCOME') {
-        assert.ok(args.length >= 7 && args.length <= 9, `${name}: NETINCOME arg count ${args.length}`);
-        const expectedSub = name === 'templates-dashboard.md' && normalized[2] === 'C30' ? 'C30' : 'B3';
-        assert.equal(normalized.slice(2, 7).join(','), `${expectedSub},B8,B6,B4,B5`, `${name}: ${match[0]}`);
-      } else if (fn === 'RETAINEDEARNINGS') {
-        assert.ok(args.length >= 6 && args.length <= 8, `${name}: RETAINEDEARNINGS arg count ${args.length}`);
-        assert.equal(normalized.slice(1, 6).join(','), 'B3,B8,B6,B4,B5', `${name}: ${match[0]}`);
-      } else if (fn === 'CTA') {
-        assert.ok(args.length >= 1 && args.length <= 3, `${name}: CTA arg count ${args.length}`);
-        if (args.length >= 2) assert.equal(normalized[1], 'B3', `${name}: ${match[0]}`);
-        if (args.length === 3) assert.equal(normalized[2], 'B8', `${name}: ${match[0]}`);
-      } else if (fn === 'BUDGET') {
-        assert.equal(args.length, 9, `${name}: BUDGET arg count ${args.length}`);
-        assert.equal(normalized.slice(3, 9).join(','), 'B3,B4,B5,B6,B8,B7', `${name}: ${match[0]}`);
-      } else if (fn === 'AGING') {
-        assert.ok(args.length >= 11 && args.length <= 13, `${name}: AGING arg count ${args.length}`);
-        const expectedSub = name === 'templates-aging.md' && normalized[6] === 'C31' ? 'C31' : 'B3';
-        assert.equal(normalized.slice(6, 11).join(','), `${expectedSub},B4,B5,B6,B8`, `${name}: ${match[0]}`);
-      } else if (fn === 'TYPEBALANCE') {
-        assert.ok(args.length >= 8 && args.length <= 11, `${name}: TYPEBALANCE arg count ${args.length}`);
-        const expectedSub = name === 'templates-dashboard.md' && normalized[3] === 'C30' ? 'C30' : 'B3';
-        assert.equal(normalized.slice(3, 8).join(','), `${expectedSub},B4,B5,B6,B8`, `${name}: ${match[0]}`);
-      }
+      spec.checkCall(name, args, normalized, match[0]);
     }
   }
-  for (const [fn, count] of Object.entries(formulaCounts)) {
-    assert.ok(count > 0, `Expected at least one =XAVI.${fn} call across references`);
+  for (const [fn, spec] of Object.entries(FORMULA_SPECS)) {
+    assert.ok(formulaCounts[fn] >= spec.minCalls, `Expected >= ${spec.minCalls} XAVI.${fn} call(s) across references`);
+    assert.equal(signatureCounts[fn], 1, `Expected 1 XAVI.${fn} signature in formulas.md`);
   }
-  assert.deepEqual(signatureCounts, {
-    NETINCOME: 1,
-    RETAINEDEARNINGS: 1,
-    CTA: 1,
-    BUDGET: 1,
-    AGING: 1,
-    TYPEBALANCE: 1
-  });
+  assert.ok(negatedOrCompoundCalls >= 2, `Expected negated/compound calls (cashflow & BS) to be swept, got ${negatedOrCompoundCalls}`);
   assert.ok(
     read('formulas.md').includes('=XAVI.TYPEBALANCE("AcctRec",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)'),
     'formulas.md AcctRec example must use ending-balance form (,,$E$13)'
@@ -308,28 +335,31 @@ test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial
   const formulasNormalized = normalizeWs(read('formulas.md'));
   const queriesNormalized = normalizeWs(read('queries-and-searches.md'));
   const convNormalized = normalizeWs(read('_conventions.md'));
+  const readmeNormalized = normalizeWs(read('readme-worksheet.md'));
 
-  assert.ok(agingNormalized.includes('numeric internal IDs — `customer.id` for AR or `vendor.id` for AP'));
+  assert.ok(agingNormalized.includes('numeric internal IDs (`customer.id` for AR or `vendor.id` for AP)'));
   assert.ok(agingNormalized.includes('never pass NetSuite\'s free-text `entityid`'));
   assert.ok(formulasNormalized.includes('numeric internal ID (`customer.id` for AR or `vendor.id` for AP'));
   assert.ok(formulasNormalized.includes('`asOfDate` and `ageAsOf` each accept strict zero-padded `YYYY-MM-DD`, an Excel date serial, or `"today"`'));
-  assert.ok(formulasNormalized.includes('"XAVI_NULL"` matches unassigned aging entities in `1.13+`') || formulasNormalized.includes('`"XAVI_NULL"` matches unassigned aging entities in `1.13+`'));
+  assert.ok(formulasNormalized.includes('`"XAVI_NULL"` matches unassigned aging entities in `1.13+`'));
   assert.ok(queriesNormalized.includes('SELECT id, entityid, companyname FROM customer'));
   assert.ok(agingNormalized.includes('strict zero-padded `YYYY-MM-DD`'));
   assert.ok(convNormalized.includes('strict zero-padded `YYYY-MM-DD`'));
-  assert.ok(agingNormalized.includes('subsidiary & currency scope'));
+  assert.ok(agingNormalized.includes('Subsidiary & currency scope'));
   assert.ok(agingNormalized.includes('Multi-subsidiary entity layout'));
   assert.ok(agingNormalized.includes('subtotal **per currency**'));
+  assert.ok(agingNormalized.includes('`yyyy-mm-dd` date-formatted formula'));
+  assert.ok(readmeNormalized.includes('subsidiary/currency scope'));
+  assert.ok(readmeNormalized.includes('`ageAsOf` setting (`E14`'));
 
   assert.ok(agingNormalized.includes('format as `@` text before writing via `.values`): `today`'));
-  assert.ok(agingNormalized.includes('whenever the user specifies a historical `B12` date, explicitly ask'));
+  assert.ok(agingNormalized.includes('Whenever the user specifies a historical `B12` date, explicitly ask'));
   assert.ok(agingDoc.includes('=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)'));
 
   const evalB12Formula = (formula, b12) => {
     const expr = formula.slice(1)
       .replaceAll('$B$12', 'b12')
-      .replaceAll('=', '===')
-      .replaceAll('&', '+');
+      .replaceAll('=', '===');
     return vm.runInNewContext(expr, {
       b12,
       TODAY: () => toExcelSerial(2026, 12, 28),
@@ -339,10 +369,8 @@ test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial
       ISNUMBER: v => typeof v === 'number' && Number.isFinite(v),
       YEAR: serial => fromExcelSerial(serial).getUTCFullYear(),
       MONTH: serial => fromExcelSerial(serial).getUTCMonth() + 1,
-      DAY: serial => fromExcelSerial(serial).getUTCDate(),
       DATE: (y, m, d) => toExcelSerial(y, m, d),
       LEFT: (s, n) => String(s).slice(0, n),
-      RIGHT: (s, n) => String(s).slice(-n),
       MID: (s, start, len) => String(s).slice(start - 1, start - 1 + len),
       VALUE: s => Number(s)
     });
@@ -356,6 +384,8 @@ test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial
   assert.ok(e14HistMatch, 'Missing historical E14 formula in templates-aging.md');
   assert.equal(evalB12Formula(e14HistMatch[1], ''), 'today');
   assert.equal(evalB12Formula(e14HistMatch[1], 'today'), 'today');
+  // normalizeDateFilter handles "TODAY" case-insensitively, so passing $B$12 through works directly.
+  assert.equal(evalB12Formula(e14HistMatch[1], 'TODAY'), 'TODAY');
   assert.equal(evalB12Formula(e14HistMatch[1], serial2026_03_05), serial2026_03_05);
   assert.equal(evalB12Formula(e14HistMatch[1], serial2026_11_28), serial2026_11_28);
   assert.equal(evalB12Formula(e14HistMatch[1], '2026-04-30'), '2026-04-30');

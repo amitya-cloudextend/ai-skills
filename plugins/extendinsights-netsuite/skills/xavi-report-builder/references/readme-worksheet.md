@@ -36,7 +36,9 @@ Report-specific notes:
 - Dashboard: last closed period, fiscal YTD boundary, prior-month comparison, card
   layout (rows 30–41) / detail table (row 45), and chart source ranges. Subsidiary
   comparisons disclose eliminations/currency limits.
-- Aging: AR/AP type, as-of date (`B12`), `agingBasis` (`dueDate` vs `transactionDate`),
+- Aging: AR/AP type, subsidiary/currency scope (single subsidiary in `B3` vs
+  multi-subsidiary rows subtotaled per currency), as-of date (`B12`), `ageAsOf`
+  setting (`E14`: `today` vs `B12`), `agingBasis` (`dueDate` vs `transactionDate`),
   bucket definitions, entity coverage, and selected filters/book.
 
 Use headings, a compact formula table, and wrapped prose. Dates/figures that should

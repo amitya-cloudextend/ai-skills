@@ -6,33 +6,38 @@ the optional built-in task pane alternative if the user asks for it.
 
 ## Inputs and helpers
 
-Ask for aging type (`AR` for customers or `AP` for vendors), **subsidiary &
-currency scope** (on OneWorld accounts, each `XAVI.AGING` call returns one
-subsidiary in that subsidiary's base currency — explicitly confirm whether to scope
-the whole sheet to one chosen subsidiary in `B3` [single operating subsidiary or a
-Consolidated parent for one reporting currency], or use the multi-subsidiary row
-layout below when an entity has open balances across multiple subsidiaries), entity
-list (NetSuite's numeric internal IDs — `customer.id` for AR or `vendor.id` for AP —
-and display names, obtained from the user, an existing sheet, or a SuiteQL / Saved
-Search pull; never invent IDs and never pass NetSuite's free-text `entityid`
-"Customer ID" / "Vendor ID" or display name into `XAVI.AGING`), as-of date (`B12`,
-defaults to today), optional `ageAsOf` date (defaults to `today`, matching NetSuite
-and XAVI's built-in Aging report — whenever the user specifies a historical `B12`
-date, explicitly ask whether to age open balances as of `today` [NetSuite default]
-or as of `B12` [point-in-time historical snapshot], and note the chosen `E14` setting
-in the report summary/README), `agingBasis` (`dueDate` default, or
-`transactionDate`), and bucket ranges (standard `current`, `1-30`, `31-60`, `61-90`,
-`90+`, `total` or custom day ranges such as `0-15`, `121+`).
+Ask for:
+- **Aging type:** `AR` (customers) or `AP` (vendors).
+- **Subsidiary & currency scope:** On OneWorld accounts, each `XAVI.AGING` call
+  returns one subsidiary in that subsidiary's base currency. Explicitly confirm
+  whether to scope the whole sheet to one chosen subsidiary in `B3` (a single
+  operating subsidiary or a Consolidated parent for one reporting currency), or use
+  the multi-subsidiary row layout below when an entity has open balances across
+  multiple subsidiaries.
+- **Entity list:** NetSuite's numeric internal IDs (`customer.id` for AR or
+  `vendor.id` for AP) and display names, obtained from the user, an existing sheet,
+  or a SuiteQL / Saved Search pull. Never invent IDs and never pass NetSuite's
+  free-text `entityid` ("Customer ID" / "Vendor ID") or display name into
+  `XAVI.AGING`.
+- **As-of date (`B12`):** Defaults to today.
+- **Optional `ageAsOf` (`E14`):** Defaults to `today` (matching NetSuite and XAVI's
+  built-in Aging report). Whenever the user specifies a historical `B12` date,
+  explicitly ask whether to age open balances as of `today` (NetSuite default) or as
+  of `B12` (point-in-time historical snapshot), and record the chosen `E14` setting
+  in the report summary/README.
+- **Aging basis (`E15`) and buckets:** `dueDate` (default) or `transactionDate`;
+  standard buckets (`current`, `1-30`, `31-60`, `61-90`, `90+`, `total`) or custom
+  day ranges (such as `0-15`, `121+`).
 
 Use the shared reserved layout (`A2:B14`):
 - `B3:B6` = Subsidiary, Department, Location, Class; `B8` = Accounting Book (optional)
 - `B12` = As-of date (Excel date serial preferred; blank defaults `E13` to `"today"`; if typed as text, use strict zero-padded `YYYY-MM-DD` such as `2026-03-05` — never unpadded `2026-3-5` — or `"today"`)
 - `B13:B14` = Custom Segments / Fields (omit from formulas unless requested)
 - `D13:E16` helpers:
-  - `D13`: `As-of date` | `E13` (formula): `=IF($B$12="","today",$B$12)`
+  - `D13`: `As-of date` | `E13` (formula, `yyyy-mm-dd` date format — not `@` text, so date serials display as `YYYY-MM-DD` and `"today"` displays as text): `=IF($B$12="","today",$B$12)`
   - `D14`: `Age as of` | `E14`:
     - Default (NetSuite / built-in XAVI parity — format as `@` text before writing via `.values`): `today`
-    - Historical bucket measurement (when the user chooses to age as of `B12` — General format formula so `E14` stays in sync if `B12` changes later; `ageAsOf` accepts Excel date serials, strict `YYYY-MM-DD`, and `"today"` directly): `=IF($B$12="","today",$B$12)`
+    - Historical bucket measurement (when the user chooses to age as of `B12` — `yyyy-mm-dd` date-formatted formula, not `General` or `@`, so date serials display as `YYYY-MM-DD`, `"today"` displays as text, and `E14` stays in sync if `B12` changes later; `ageAsOf` accepts Excel date serials, strict `YYYY-MM-DD`, and `"today"` directly): `=IF($B$12="","today",$B$12)`
   - `D15`: `Aging basis` | `E15` (plain text via `.values`): `dueDate` (or `transactionDate`)
   - `D16`: `Recon period` | `E16` (formula): `=IF(OR($B$12="",LOWER($B$12)="today"),DATE(YEAR(TODAY()),MONTH(TODAY()),1),IF(ISNUMBER($B$12),DATE(YEAR($B$12),MONTH($B$12),1),DATE(VALUE(LEFT($B$12,4)),VALUE(MID($B$12,6,2)),1)))`
 
