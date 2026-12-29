@@ -258,7 +258,9 @@ test('every formula call and signature across references matches v1.13 argument 
       minCalls: 1,
       checkCall: (name, args, normalized, raw) => {
         assert.ok(args.length >= 11 && args.length <= 13, `${name}: AGING arg count ${args.length}`);
-        const expectedSub = name === 'templates-aging.md' && normalized[6] === 'C31' ? 'C31' : 'B3';
+        const expectedSub = name === 'templates-aging.md' && (normalized[6] === 'C31' || normalized[6] === '{subRef}')
+          ? normalized[6]
+          : 'B3';
         assert.equal(normalized.slice(6, 11).join(','), `${expectedSub},B4,B5,B6,B8`, `${name}: ${raw}`);
       }
     },
@@ -346,8 +348,13 @@ test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial
   assert.ok(agingNormalized.includes('strict zero-padded `YYYY-MM-DD`'));
   assert.ok(convNormalized.includes('strict zero-padded `YYYY-MM-DD`'));
   assert.ok(agingNormalized.includes('Subsidiary & currency scope'));
+  assert.ok(agingNormalized.includes('`Parent (Consolidated)`'));
+  assert.ok(agingNormalized.includes('consolidated exchange rates'));
   assert.ok(agingNormalized.includes('Multi-subsidiary entity layout'));
   assert.ok(agingNormalized.includes('subtotal **per currency**'));
+  assert.ok(agingNormalized.includes('SUM(C..G)'));
+  assert.ok(agingNormalized.includes('SUM(D..H)'));
+  assert.ok(agingNormalized.includes('GL cross-check'));
   assert.ok(agingNormalized.includes('`yyyy-mm-dd` date-formatted formula'));
   assert.ok(readmeNormalized.includes('subsidiary/currency scope'));
   assert.ok(readmeNormalized.includes('`ageAsOf` setting (`E14`'));
@@ -398,10 +405,13 @@ test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial
   assert.equal(iso(fromExcelSerial(evalB12Formula(e16Match[1], serial2026_03_15))), '2026-03-01');
   assert.equal(iso(fromExcelSerial(evalB12Formula(e16Match[1], '2026-03-15'))), '2026-03-01');
 
-  const cells = run(block('templates-aging.md', 'const agingBuckets'));
+  const agingBlock = block('templates-aging.md', 'const agingBuckets');
   const expectedBuckets = ['current', '1-30', '31-60', '61-90', '90+', 'total'];
+
+  const singleCells = run(agingBlock, { multiSubsidiary: false });
+  assert.equal(singleCells.has('I31'), false, 'Single-subsidiary mode must write C31:H31 only');
   expectedBuckets.forEach((bucket, i) => {
-    const formula = cells.get(`${colLetter(3 + i)}31`);
+    const formula = singleCells.get(`${colLetter(3 + i)}31`);
     assert.ok(formula, `Missing ${colLetter(3 + i)}31`);
     const match = formula.match(/^=XAVI\.AGING\(([^)]+)\)$/);
     assert.ok(match, formula);
@@ -412,6 +422,22 @@ test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial
     assert.equal(args[2], `"${bucket}"`);
     assert.equal(args.slice(3, 6).join(','), '$E$13,$E$14,$E$15');
     assert.equal(args.slice(6).join(','), '$B$3,$B$4,$B$5,$B$6,$B$8');
+  });
+
+  const multiCells = run(agingBlock, { multiSubsidiary: true });
+  assert.equal(multiCells.has('C31'), false, 'Multi-subsidiary mode must preserve column C for Subsidiary');
+  expectedBuckets.forEach((bucket, i) => {
+    const formula = multiCells.get(`${colLetter(4 + i)}31`);
+    assert.ok(formula, `Missing multi-sub ${colLetter(4 + i)}31`);
+    const match = formula.match(/^=XAVI\.AGING\(([^)]+)\)$/);
+    assert.ok(match, formula);
+    const args = match[1].split(',');
+    assert.equal(args.length, 11);
+    assert.equal(args[0], '"AR"');
+    assert.equal(args[1], '$A31');
+    assert.equal(args[2], `"${bucket}"`);
+    assert.equal(args.slice(3, 6).join(','), '$E$13,$E$14,$E$15');
+    assert.equal(args.slice(6).join(','), '$C31,$B$4,$B$5,$B$6,$B$8');
   });
 });
 
@@ -488,13 +514,27 @@ test('SKILL.md v1.0.2 repair flow loads formulas.md, maps legacy slots by label,
   assert.ok(repair.includes('non-January fiscal-year start helper errors'));
   assert.ok(repair.includes('Balance Sheet (`FY Start`'));
   assert.ok(repair.includes('Dashboard (`YTD From`'));
+  assert.ok(repair.includes('Quarterly YoY'));
+  assert.ok(repair.includes('MOD($B$9'));
+  assert.ok(repair.includes('"OthIncome"'));
+  assert.ok(repair.includes('"DeferRev"'));
   assert.ok(repair.includes('located by label and formula'));
   assert.ok(repair.includes('**ask before changing anything**'));
   assert.ok(repair.includes('Never rewrite silently'));
   assert.ok(repair.includes('do **not** patch those logic issues in place'));
 });
 
-test('budget category/B13-B14 guards, self-contained subsidiary comparison, and CTA caveat parity hold', () => {
+test('budget category/B13-B14 guards, Refresh All period rules, self-contained subsidiary comparison, and CTA caveat parity hold', () => {
+  const rulesText = normalizeWs(read('rules.md'));
+  assert.equal(
+    rulesText.includes('XAVI resolves `DATE`, `DAY`, `EDATE`, `EOMONTH`, `MONTH`, `TEXT`, and `YEAR`'),
+    false,
+    'rules.md must not claim Refresh All resolves all seven inline date functions'
+  );
+  assert.ok(rulesText.includes('`DATE(YEAR(<cell>),1,1)`'));
+  assert.ok(rulesText.includes('literal-plus-cell `&` concatenation'));
+  assert.ok(rulesText.includes('`EOMONTH($B$12,0)`'));
+  assert.ok(rulesText.includes('skipped on Refresh All'));
   const budget = normalizeWs(read('templates-budget.md'));
   assert.ok(budget.includes('budget category (when using NetSuite budgets — never hardcode `"Legacy"`)'));
   assert.ok(budget.includes('Leaving `B7` blank or passing `"All Categories"` **sums every NetSuite budget category**'));

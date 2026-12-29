@@ -116,14 +116,19 @@ changing anything**. On yes, validate one representative repaired formula before
 rewriting the remaining flagged cells to the `formulas.md` order, and list what
 changed. If you also spot the known v1.0.2 report-logic bugs — (a) cash flow residual
 relabeled as `"Effect of Exchange Rate"`, (b) CFO Flash gross profit including Other
-Income, or (c) non-January fiscal-year start helper errors on v1.0.2 Balance Sheet
+Income, (c) non-January fiscal-year start helper errors on v1.0.2 Balance Sheet
 (`FY Start`, e.g. `=DATE(IF($B$12=1,$B$2,$B$2-1),$B$12,1)` shifting back a year even
 when the as-of month is on or after the fiscal start) or Dashboard (`YTD From`, e.g.
 `=TEXT(DATE($B$2,$B$7,1),"mmm-yyyy")` never shifting back when the as-of month
-precedes the fiscal start), located by label and formula since v1.0.2 cell addresses
-differ and detected by comparing the computed fiscal-start year against the as-of
-month and fiscal start month — mention them and offer a rebuild in the new layout;
-do **not** patch those logic issues in place. Never rewrite silently, never touch
+precedes the fiscal start), (d) Quarterly YoY quarter-boundary helpers using
+`=DATE($B$2,MOD($B$9+n,12)+1,1)` that never roll the year across December (making
+April-FY 2025 Q4 evaluate to Jan–Mar 2025), or (e) v1.0.2 Dashboard
+`"Other Income/(Expense)"` calling only `XAVI.TYPEBALANCE("OthIncome",...)`
+(omitting `"OthExpense"`) or Deferred Revenue passing invalid `"DeferRev"` instead of
+`"DeferRevenue"`, located by label and formula since v1.0.2 cell addresses differ and
+detected by comparing the computed fiscal-start/quarter year against the as-of month
+and fiscal start month — mention them and offer a rebuild in the new layout; do
+**not** patch those logic issues in place. Never rewrite silently, never touch
 formulas that already match `formulas.md`, and do not move an old report to the
 row-30 layout unless asked.
 

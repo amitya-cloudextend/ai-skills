@@ -1,11 +1,13 @@
 # Formula and completion rules
 
-- Compute period boundaries in helper cells as the house style and pass those cell
-  references to XAVI. Note that XAVI resolves `DATE`, `DAY`, `EDATE`, `EOMONTH`,
-  `MONTH`, `TEXT`, and `YEAR` inside period arguments, so do not tell users their
-  own formulas using those seven functions are broken; concatenation (`&`) and
-  arithmetic inside period arguments are still unsupported and may be skipped on
-  Refresh All.
+- Compute period boundaries in helper cells and pass direct cell references to XAVI.
+  On **Refresh All** (and Drill Down), the v1.13 formula reader resolves direct cell
+  references, literal-plus-cell `&` concatenation (e.g. `"Apr-"&$B$2`), and the
+  single special-cased expression `DATE(YEAR(<cell>),1,1)`. Any other inline call to
+  `DATE`, `DAY`, `EDATE`, `EOMONTH`, `MONTH`, `TEXT`, or `YEAR` (such as
+  `EOMONTH($B$12,0)`) or inline arithmetic stays as unparsed expression text and is
+  skipped on Refresh All, leaving stale cached balances — move those calculations
+  into helper cells.
 - Use the fiscal dates and reserved ranges in [_conventions.md](_conventions.md). Do not mix alternate
   filter layouts or hardcode January–December after asking for a fiscal-year start.
 - Pass filters and `B8` (accounting book) in the exact positional order shown for

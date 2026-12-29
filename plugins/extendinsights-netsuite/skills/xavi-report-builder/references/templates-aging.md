@@ -9,11 +9,14 @@ the optional built-in task pane alternative if the user asks for it.
 Ask for:
 - **Aging type:** `AR` (customers) or `AP` (vendors).
 - **Subsidiary & currency scope:** On OneWorld accounts, each `XAVI.AGING` call
-  returns one subsidiary in that subsidiary's base currency. Explicitly confirm
-  whether to scope the whole sheet to one chosen subsidiary in `B3` (a single
-  operating subsidiary or a Consolidated parent for one reporting currency), or use
-  the multi-subsidiary row layout below when an entity has open balances across
-  multiple subsidiaries.
+  returns one subsidiary scope in one reporting currency — either a single operating
+  subsidiary in its base currency, or a `Parent (Consolidated)` subsidiary rolling up
+  children translated into the parent's currency via NetSuite consolidated exchange
+  rates (`BUILTIN.CONSOLIDATE`). Explicitly confirm whether to scope the whole sheet
+  to one chosen subsidiary in `B3` (a single operating subsidiary or a
+  `Parent (Consolidated)` parent), or use the multi-subsidiary row layout below when
+  an entity has open balances across multiple subsidiaries and the user wants each
+  subsidiary in its own base currency.
 - **Entity list:** NetSuite's numeric internal IDs (`customer.id` for AR or
   `vendor.id` for AP) and display names, obtained from the user, an existing sheet,
   or a SuiteQL / Saved Search pull. Never invent IDs and never pass NetSuite's
@@ -57,31 +60,39 @@ writing numeric internal IDs.
 | G | 90+ | `XAVI.AGING(..., "90+", ...)` |
 | H | Total | `XAVI.AGING(..., "total", ...)` (or `SUM(C:G)` reconciled against `"total"`) |
 
-Generate bucket formulas from one map (omitting args 12–13 `customSegment`/`fields`
-unless the user requested them):
+Generate bucket formulas from one parameterized map (omitting args 12–13
+`customSegment`/`fields` unless the user requested them):
 
 ```javascript
 const agingBuckets = ['current', '1-30', '31-60', '61-90', '90+', 'total'];
-const agingFormula = (type, row, bucket) =>
-  `=XAVI.AGING("${type}",$A${row},"${bucket}",$E$13,$E$14,$E$15,$B$3,$B$4,$B$5,$B$6,$B$8)`;
-// Example row 31 AR fill across C31:H31:
-sheet.getRange('C31:H31').formulas = [agingBuckets.map(b => agingFormula('AR', 31, b))];
+const agingFormula = (type, row, bucket, subRef = '$B$3') =>
+  `=XAVI.AGING("${type}",$A${row},"${bucket}",$E$13,$E$14,$E$15,${subRef},$B$4,$B$5,$B$6,$B$8)`;
+if (!multiSubsidiary) {
+  // Single-subsidiary mode: buckets C:H, subsidiary in $B$3
+  sheet.getRange('C31:H31').formulas = [agingBuckets.map(b => agingFormula('AR', 31, b))];
+} else {
+  // Multi-subsidiary mode: col C = Subsidiary, buckets D:I, subsidiary in $C31
+  sheet.getRange('D31:I31').formulas = [agingBuckets.map(b => agingFormula('AR', 31, b, '$C31'))];
+}
 ```
 
-Add a **Total** row below the last entity using `SUM` per bucket column, plus a
-check row comparing `SUM(C..G)` to `H` (`total`) per entity or at the grand total.
+- **Single-subsidiary Totals & Check (`C:H`):** Add a **Total** row below the last
+  entity using `SUM` across `C:H`, plus a check comparing `SUM(C..G)` to `H` (`total`)
+  per entity or at the grand total.
 
 ### Multi-subsidiary entity layout (optional)
 
 When a customer or vendor has open balances in multiple subsidiaries and the user
 wants each subsidiary shown in its own base currency on one sheet (rather than one
-Consolidated parent subsidiary in `B3` or separate tabs per subsidiary):
+`Parent (Consolidated)` subsidiary in `B3` or separate tabs per subsidiary):
 - Insert a **Subsidiary** column (column `C`, shifting buckets to `D:I`) and write
   one row per `(Entity ID, Subsidiary)` pair.
-- Reference `$C${row}` instead of `$B$3` in arg 7 of `XAVI.AGING`:
+- Write buckets to `D${row}:I${row}` with `subRef = '$C' + row` (never overwrite
+  column `C` with `C:H`):
   `=XAVI.AGING("AR",$A31,"current",$E$13,$E$14,$E$15,$C31,$B$4,$B$5,$B$6,$B$8)`.
-- Group rows by subsidiary/currency and subtotal **per currency** — never sum mixed
-  base currencies into one grand total.
+- Group rows by subsidiary/currency, subtotal **per currency** across `D:I` (never
+  sum mixed base currencies into one grand total), and run the bucket check on
+  `SUM(D..H)` vs `I` (`total`) per entity or per currency subtotal.
 
 ## Verification and notes
 
@@ -89,13 +100,15 @@ Seed `C31` first (or `D31` in multi-subsidiary mode) and confirm numeric resolut
 before bulk filling the entity list. If `XAVI.AGING` returns `#VALUE!` or `#NAME?`
 on first use, follow the 1.13+ version check and reload step in
 [formulas.md](formulas.md). Note that **Drill Down** works on `BALANCE`,
-`BALANCECURRENCY`, and `TYPEBALANCE` only — not `AGING`. Reconcile total AR/AP
-against `=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)` (or
-`"AcctPay"` for AP) using the **exact same subsidiary, filters, entity coverage, and
-cutoff** (reconciling per subsidiary/currency in multi-subsidiary mode) via helper
-cell `$E$16` — never pass `"today"`, raw ISO text, or an inline `TODAY()` expression
-directly into `TYPEBALANCE` (for non-calendar NetSuite calendars, pass the matching
-NetSuite period name instead). Note that a mid-month `B12` cuts off `XAVI.AGING` on
-that day while `TYPEBALANCE` reflects the full accounting period, so later same-month
-transactions cause a normal difference. Disclose any unincluded entities or open
-credits.
+`BALANCECURRENCY`, and `TYPEBALANCE` only — not `AGING`. Tie out each subsidiary /
+currency subgroup against NetSuite's A/R or A/P Aging report (or equivalent SuiteQL /
+Saved Search source) using the **exact same subsidiary, currency, filters, entity
+coverage, and cutoff**. When the report covers **all** open entities for a full
+accounting period, you can also run a **GL cross-check** against
+`=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)` (or `"AcctPay"` for
+AP; per subsidiary in multi-subsidiary mode) via helper cell `$E$16` — never pass
+`"today"`, raw ISO text, or an inline `TODAY()` expression directly into
+`TYPEBALANCE` (for non-calendar NetSuite calendars, pass the matching NetSuite period
+name instead). `TYPEBALANCE` alone cannot match a selected subset of entities or an
+intra-month `B12` cutoff (later same-month transactions cause a normal difference).
+Disclose any unincluded entities or open credits.
