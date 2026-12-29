@@ -75,29 +75,50 @@ references before writing. If a rule conflicts with a template, preserve the rul
 
 ## Repair reports built by v1.0.2
 
-When opening a workbook that already contains XAVI formulas, scan for v1.0.2
-argument-order bugs before editing:
+When opening a workbook that already contains XAVI formulas, **load
+[formula reference](references/formulas.md)** and scan for v1.0.2 formula bugs before
+editing:
 1. `XAVI.NETINCOME` or `XAVI.RETAINEDEARNINGS` passing `subsidiary, department,
    location, class` after the period(s) (instead of `subsidiary, accountingBook,
    class, department, location`). Edge case: a 4-arg `NETINCOME` or 3-arg
    `RETAINEDEARNINGS` whose final argument is an accounting book is already correct
-   — check the referenced cell's label and ask the user when unclear.
-2. `XAVI.CTA` passing more than 3 arguments (v1.0.2 passed `B3:B6`; keep only
-   `period, subsidiary, accountingBook` and add the visible filter caveat note
-   beside CTA when any department, location, class, custom segments (`B13`), or
-   fields (`B14`) filter is active:
+   — check the referenced cell's label in column A and ask the user when unclear.
+2. `XAVI.CTA` passing more than 3 arguments, or passing a department/segment cell in
+   argument 3 instead of an accounting book (v1.0.2 passed `B3:B6`; keep only
+   `period, subsidiary, accountingBook` — dropping any department/location/class
+   arguments — and add the visible filter caveat note beside CTA when any
+   department, location, class, custom segments (`B13`), or fields (`B14`) filter is
+   active:
    `"CTA is not filtered by department, location, class, custom segments, or fields"`).
 3. `XAVI.BUDGET` passing the budget category in the accounting-book slot (arg 8
    instead of arg 9).
+4. Filterless `XAVI.NETINCOME`, `XAVI.RETAINEDEARNINGS`, or `XAVI.CTA` (for example
+   v1.0.2 Balance Sheet `XAVI.RETAINEDEARNINGS($C$9)`, `XAVI.NETINCOME($B$11,$C$9)`,
+   `XAVI.CTA($C$9)`) on a sheet whose other XAVI formulas (such as `TYPEBALANCE`
+   rows) pass subsidiary or segment filters — offer to add the sheet's label-matched
+   filter cells in `formulas.md` order (and the CTA caveat note when non-subsidiary
+   filters are active).
+
+**Map legacy arguments by meaning (column-A label), never by cell address.** v1.0.2
+cell addresses collide with v1.0.3 (for example, v1.0.2 Dashboard used `B7` for
+`FY Start Month` and `B8` for `Last Closed`, and Trial Balance used `B7`/`B8` for
+`P&L To`/`P&L From`, whereas v1.0.3 uses `B7` for Budget Category and `B8` for
+Accounting Book). Inspect the label of every referenced cell first, leave the
+accounting-book argument empty (Primary Book) when no Accounting Book control exists,
+and leave unknown or ambiguous mappings unchanged pending user clarification:
+- `NETINCOME(from,to,sub,dept,loc,class)` → `NETINCOME(from,to,sub,,class,dept,loc)`
+- `RETAINEDEARNINGS(period,sub,dept,loc,class)` → `RETAINEDEARNINGS(period,sub,,class,dept,loc)`
+- `CTA(period,sub,dept,...)` → `CTA(period,sub,bookOrBlank)` (drop `dept`/`loc`/`class`)
+- `BUDGET(acct,from,to,sub,dept,loc,class,cat)` → `BUDGET(acct,from,to,sub,dept,loc,class,,cat)`
 
 Report findings in plain words with sheet name and cell count, and **ask before
-changing anything**. On yes, rewrite each flagged formula to the `formulas.md` order
-keeping the same cell references, and list what changed. If you also spot the known
-v1.0.2 report-logic bugs — (a) cash flow residual relabeled as `"Effect of Exchange Rate"`,
-(b) CFO Flash gross profit including Other Income, or (c) non-January fiscal-year
-start helper errors on v1.0.2 Balance Sheet (`FY Start`, e.g.
-`=DATE(IF($B$12=1,$B$2,$B$2-1),$B$12,1)` shifting back a year even when the as-of
-month is on or after the fiscal start) or Dashboard (`YTD From`, e.g.
+changing anything**. On yes, validate one representative repaired formula before bulk
+rewriting the remaining flagged cells to the `formulas.md` order, and list what
+changed. If you also spot the known v1.0.2 report-logic bugs — (a) cash flow residual
+relabeled as `"Effect of Exchange Rate"`, (b) CFO Flash gross profit including Other
+Income, or (c) non-January fiscal-year start helper errors on v1.0.2 Balance Sheet
+(`FY Start`, e.g. `=DATE(IF($B$12=1,$B$2,$B$2-1),$B$12,1)` shifting back a year even
+when the as-of month is on or after the fiscal start) or Dashboard (`YTD From`, e.g.
 `=TEXT(DATE($B$2,$B$7,1),"mmm-yyyy")` never shifting back when the as-of month
 precedes the fiscal start), located by label and formula since v1.0.2 cell addresses
 differ and detected by comparing the computed fiscal-start year against the as-of

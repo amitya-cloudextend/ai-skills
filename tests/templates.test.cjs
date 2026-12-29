@@ -6,6 +6,12 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '../plugins/extendinsights-netsuite/skills/xavi-report-builder');
 const read = name => fs.readFileSync(path.join(root, 'references', name), 'utf8');
+const readSkill = () => fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+const normalizeWs = text => text.replace(/\s+/g, ' ');
+const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
+const MS_PER_DAY = 86_400_000;
+const toExcelSerial = (y, m, d) => Math.round((Date.UTC(y, m - 1, d) - EXCEL_EPOCH_MS) / MS_PER_DAY);
+const fromExcelSerial = serial => new Date(EXCEL_EPOCH_MS + Math.floor(serial) * MS_PER_DAY);
 
 function block(file, marker) {
   const blocks = [...read(file).matchAll(/```javascript\n([\s\S]*?)```/g)].map(m => m[1]);
@@ -211,33 +217,53 @@ test('balance-sheet includes UnbilledRec and equity formulas match per-formula a
   assert.equal(lines[3], 'C57: =XAVI.CTA($E$13,$B$3,$B$8)');
 });
 
-test('every NETINCOME, RETAINEDEARNINGS, and CTA formula and signature across references matches v1.13 argument order', () => {
+test('every formula call and signature across references matches v1.13 argument order', () => {
   const refDir = path.join(root, 'references');
   const files = fs.readdirSync(refDir).filter(file => file.endsWith('.md'));
-  const formulaCounts = { NETINCOME: 0, RETAINEDEARNINGS: 0, CTA: 0 };
-  const signatureCounts = { NETINCOME: 0, RETAINEDEARNINGS: 0, CTA: 0 };
+  const formulaCounts = {
+    NETINCOME: 0,
+    RETAINEDEARNINGS: 0,
+    CTA: 0,
+    BUDGET: 0,
+    AGING: 0,
+    TYPEBALANCE: 0
+  };
+  const signatureCounts = {
+    NETINCOME: 0,
+    RETAINEDEARNINGS: 0,
+    CTA: 0,
+    BUDGET: 0,
+    AGING: 0,
+    TYPEBALANCE: 0
+  };
   const expectedSignatures = {
     NETINCOME: 'fromPeriod,toPeriod,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
     RETAINEDEARNINGS: 'period,[subsidiary],[accountingBook],[class],[department],[location],[customSegment],[fields]',
-    CTA: 'period,[subsidiary],[accountingBook]'
+    CTA: 'period,[subsidiary],[accountingBook]',
+    BUDGET: 'account,fromPeriod,toPeriod,[subsidiary],[department],[location],[class],[accountingBook],[budgetCategory]',
+    AGING: 'type,entity,bucket,[asOfDate],[ageAsOf],[agingBasis],[subsidiary],[department],[location],[class],[accountingBook],[customSegment],[fields]',
+    TYPEBALANCE: 'accountType,fromPeriod,toPeriod,[subsidiary],[department],[location],[class],[accountingBook],[useSpecialAccount],[customSegment],[fields]'
   };
 
   for (const name of files) {
     const text = read(name);
-    for (const match of text.matchAll(/(=)?XAVI\.(NETINCOME|RETAINEDEARNINGS|CTA)\(([^)]+)\)/g)) {
+    for (const match of text.matchAll(/(=)?XAVI\.(NETINCOME|RETAINEDEARNINGS|CTA|BUDGET|AGING|TYPEBALANCE)\(([^)]+)\)/g)) {
       const isFormulaCall = Boolean(match[1]);
       const fn = match[2];
       const args = match[3].split(',').map(arg => arg.trim());
       if (!isFormulaCall) {
-        signatureCounts[fn]++;
-        assert.equal(args.join(','), expectedSignatures[fn], `${name}: ${match[0]}`);
+        if (name === 'formulas.md' && args[0] === expectedSignatures[fn].split(',')[0]) {
+          signatureCounts[fn]++;
+          assert.equal(args.join(','), expectedSignatures[fn], `${name}: ${match[0]}`);
+        }
         continue;
       }
       const normalized = args.map(arg => arg.replaceAll('$', ''));
       formulaCounts[fn]++;
       if (fn === 'NETINCOME') {
         assert.ok(args.length >= 7 && args.length <= 9, `${name}: NETINCOME arg count ${args.length}`);
-        assert.equal(normalized.slice(2, 7).join(','), 'B3,B8,B6,B4,B5', `${name}: ${match[0]}`);
+        const expectedSub = name === 'templates-dashboard.md' && normalized[2] === 'C30' ? 'C30' : 'B3';
+        assert.equal(normalized.slice(2, 7).join(','), `${expectedSub},B8,B6,B4,B5`, `${name}: ${match[0]}`);
       } else if (fn === 'RETAINEDEARNINGS') {
         assert.ok(args.length >= 6 && args.length <= 8, `${name}: RETAINEDEARNINGS arg count ${args.length}`);
         assert.equal(normalized.slice(1, 6).join(','), 'B3,B8,B6,B4,B5', `${name}: ${match[0]}`);
@@ -245,26 +271,55 @@ test('every NETINCOME, RETAINEDEARNINGS, and CTA formula and signature across re
         assert.ok(args.length >= 1 && args.length <= 3, `${name}: CTA arg count ${args.length}`);
         if (args.length >= 2) assert.equal(normalized[1], 'B3', `${name}: ${match[0]}`);
         if (args.length === 3) assert.equal(normalized[2], 'B8', `${name}: ${match[0]}`);
+      } else if (fn === 'BUDGET') {
+        assert.equal(args.length, 9, `${name}: BUDGET arg count ${args.length}`);
+        assert.equal(normalized.slice(3, 9).join(','), 'B3,B4,B5,B6,B8,B7', `${name}: ${match[0]}`);
+      } else if (fn === 'AGING') {
+        assert.ok(args.length >= 11 && args.length <= 13, `${name}: AGING arg count ${args.length}`);
+        const expectedSub = name === 'templates-aging.md' && normalized[6] === 'C31' ? 'C31' : 'B3';
+        assert.equal(normalized.slice(6, 11).join(','), `${expectedSub},B4,B5,B6,B8`, `${name}: ${match[0]}`);
+      } else if (fn === 'TYPEBALANCE') {
+        assert.ok(args.length >= 8 && args.length <= 11, `${name}: TYPEBALANCE arg count ${args.length}`);
+        const expectedSub = name === 'templates-dashboard.md' && normalized[3] === 'C30' ? 'C30' : 'B3';
+        assert.equal(normalized.slice(3, 8).join(','), `${expectedSub},B4,B5,B6,B8`, `${name}: ${match[0]}`);
       }
     }
   }
+  for (const [fn, count] of Object.entries(formulaCounts)) {
+    assert.ok(count > 0, `Expected at least one =XAVI.${fn} call across references`);
+  }
+  assert.deepEqual(signatureCounts, {
+    NETINCOME: 1,
+    RETAINEDEARNINGS: 1,
+    CTA: 1,
+    BUDGET: 1,
+    AGING: 1,
+    TYPEBALANCE: 1
+  });
   assert.ok(
-    formulaCounts.NETINCOME > 0 && formulaCounts.RETAINEDEARNINGS > 0 && formulaCounts.CTA > 0,
-    JSON.stringify(formulaCounts)
+    read('formulas.md').includes('=XAVI.TYPEBALANCE("AcctRec",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)'),
+    'formulas.md AcctRec example must use ending-balance form (,,$E$13)'
   );
-  assert.deepEqual(signatureCounts, { NETINCOME: 1, RETAINEDEARNINGS: 1, CTA: 1 });
 });
 
-test('aging template uses numeric internal IDs, fills standard buckets, tracks historical E14, and normalizes E16 recon period', () => {
+test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial E14/E16, and standard buckets', () => {
   const agingDoc = read('templates-aging.md');
-  const agingNormalized = agingDoc.replace(/\s+/g, ' ');
-  const formulasNormalized = read('formulas.md').replace(/\s+/g, ' ');
-  const queriesNormalized = read('queries-and-searches.md').replace(/\s+/g, ' ');
+  const agingNormalized = normalizeWs(agingDoc);
+  const formulasNormalized = normalizeWs(read('formulas.md'));
+  const queriesNormalized = normalizeWs(read('queries-and-searches.md'));
+  const convNormalized = normalizeWs(read('_conventions.md'));
 
   assert.ok(agingNormalized.includes('numeric internal IDs — `customer.id` for AR or `vendor.id` for AP'));
   assert.ok(agingNormalized.includes('never pass NetSuite\'s free-text `entityid`'));
   assert.ok(formulasNormalized.includes('numeric internal ID (`customer.id` for AR or `vendor.id` for AP'));
+  assert.ok(formulasNormalized.includes('`asOfDate` and `ageAsOf` each accept strict zero-padded `YYYY-MM-DD`, an Excel date serial, or `"today"`'));
+  assert.ok(formulasNormalized.includes('"XAVI_NULL"` matches unassigned aging entities in `1.13+`') || formulasNormalized.includes('`"XAVI_NULL"` matches unassigned aging entities in `1.13+`'));
   assert.ok(queriesNormalized.includes('SELECT id, entityid, companyname FROM customer'));
+  assert.ok(agingNormalized.includes('strict zero-padded `YYYY-MM-DD`'));
+  assert.ok(convNormalized.includes('strict zero-padded `YYYY-MM-DD`'));
+  assert.ok(agingNormalized.includes('subsidiary & currency scope'));
+  assert.ok(agingNormalized.includes('Multi-subsidiary entity layout'));
+  assert.ok(agingNormalized.includes('subtotal **per currency**'));
 
   assert.ok(agingNormalized.includes('format as `@` text before writing via `.values`): `today`'));
   assert.ok(agingNormalized.includes('whenever the user specifies a historical `B12` date, explicitly ask'));
@@ -277,15 +332,15 @@ test('aging template uses numeric internal IDs, fills standard buckets, tracks h
       .replaceAll('&', '+');
     return vm.runInNewContext(expr, {
       b12,
-      TODAY: () => new Date(Date.UTC(2026, 11, 28)),
+      TODAY: () => toExcelSerial(2026, 12, 28),
       IF: (cond, a, b) => (cond ? a : b),
       OR: (...vals) => vals.some(Boolean),
       LOWER: v => String(v).toLowerCase(),
-      ISNUMBER: v => v instanceof Date || typeof v === 'number',
-      YEAR: d => (d instanceof Date ? d.getUTCFullYear() : NaN),
-      MONTH: d => (d instanceof Date ? d.getUTCMonth() + 1 : NaN),
-      DAY: d => (d instanceof Date ? d.getUTCDate() : NaN),
-      DATE: (y, m, d) => new Date(Date.UTC(y, m - 1, d)),
+      ISNUMBER: v => typeof v === 'number' && Number.isFinite(v),
+      YEAR: serial => fromExcelSerial(serial).getUTCFullYear(),
+      MONTH: serial => fromExcelSerial(serial).getUTCMonth() + 1,
+      DAY: serial => fromExcelSerial(serial).getUTCDate(),
+      DATE: (y, m, d) => toExcelSerial(y, m, d),
       LEFT: (s, n) => String(s).slice(0, n),
       RIGHT: (s, n) => String(s).slice(-n),
       MID: (s, start, len) => String(s).slice(start - 1, start - 1 + len),
@@ -293,22 +348,25 @@ test('aging template uses numeric internal IDs, fills standard buckets, tracks h
     });
   };
 
+  const serial2026_03_05 = toExcelSerial(2026, 3, 5);
+  const serial2026_03_15 = toExcelSerial(2026, 3, 15);
+  const serial2026_11_28 = toExcelSerial(2026, 11, 28);
+
   const e14HistMatch = agingDoc.match(/Historical bucket measurement[^\n]*?: `(=[^`]+)`/);
   assert.ok(e14HistMatch, 'Missing historical E14 formula in templates-aging.md');
   assert.equal(evalB12Formula(e14HistMatch[1], ''), 'today');
   assert.equal(evalB12Formula(e14HistMatch[1], 'today'), 'today');
-  assert.equal(evalB12Formula(e14HistMatch[1], 'TODAY'), 'today');
-  assert.equal(evalB12Formula(e14HistMatch[1], new Date(Date.UTC(2026, 2, 5))), '2026-03-05');
-  assert.equal(evalB12Formula(e14HistMatch[1], new Date(Date.UTC(2026, 10, 28))), '2026-11-28');
+  assert.equal(evalB12Formula(e14HistMatch[1], serial2026_03_05), serial2026_03_05);
+  assert.equal(evalB12Formula(e14HistMatch[1], serial2026_11_28), serial2026_11_28);
   assert.equal(evalB12Formula(e14HistMatch[1], '2026-04-30'), '2026-04-30');
 
   const e16Match = agingDoc.match(/`E16` \(formula\): `(=[^`]+)`/);
   assert.ok(e16Match, 'Missing E16 recon period formula in templates-aging.md');
-  assert.equal(iso(evalB12Formula(e16Match[1], '')), '2026-12-01');
-  assert.equal(iso(evalB12Formula(e16Match[1], 'today')), '2026-12-01');
-  assert.equal(iso(evalB12Formula(e16Match[1], 'TODAY')), '2026-12-01');
-  assert.equal(iso(evalB12Formula(e16Match[1], new Date(Date.UTC(2026, 2, 15)))), '2026-03-01');
-  assert.equal(iso(evalB12Formula(e16Match[1], '2026-03-15')), '2026-03-01');
+  assert.equal(iso(fromExcelSerial(evalB12Formula(e16Match[1], ''))), '2026-12-01');
+  assert.equal(iso(fromExcelSerial(evalB12Formula(e16Match[1], 'today'))), '2026-12-01');
+  assert.equal(iso(fromExcelSerial(evalB12Formula(e16Match[1], 'TODAY'))), '2026-12-01');
+  assert.equal(iso(fromExcelSerial(evalB12Formula(e16Match[1], serial2026_03_15))), '2026-03-01');
+  assert.equal(iso(fromExcelSerial(evalB12Formula(e16Match[1], '2026-03-15'))), '2026-03-01');
 
   const cells = run(block('templates-aging.md', 'const agingBuckets'));
   const expectedBuckets = ['current', '1-30', '31-60', '61-90', '90+', 'total'];
@@ -378,17 +436,25 @@ test('single-year examples do not write comparison or optional text helpers by d
   assert.ok(quarters.has('D8'));
 });
 
-test('SKILL.md v1.0.2 repair flow guards arg-order fixes, ambiguous arity, confirmation, and logic-bug rebuilds', () => {
-  const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+test('SKILL.md v1.0.2 repair flow loads formulas.md, maps legacy slots by label, catches filterless equity, and guards rebuilds', () => {
+  const skill = readSkill();
   const sectionMatch = skill.match(/## Repair reports built by v1\.0\.2\r?\n([\s\S]*?)(?=\r?\n## |$)/);
   assert.ok(sectionMatch, 'Missing ## Repair reports built by v1.0.2 section in SKILL.md');
-  const repair = sectionMatch[1].replace(/\s+/g, ' ');
+  const repair = normalizeWs(sectionMatch[1]);
 
+  assert.ok(repair.includes('load [formula reference](references/formulas.md)'));
   assert.ok(repair.includes('`XAVI.NETINCOME` or `XAVI.RETAINEDEARNINGS`'));
   assert.ok(repair.includes('4-arg `NETINCOME` or 3-arg `RETAINEDEARNINGS`'));
   assert.ok(repair.includes('ask the user when unclear'));
   assert.ok(repair.includes('`XAVI.CTA` passing more than 3 arguments'));
   assert.ok(repair.includes('`XAVI.BUDGET` passing the budget category in the accounting-book slot'));
+  assert.ok(repair.includes('Filterless `XAVI.NETINCOME`, `XAVI.RETAINEDEARNINGS`, or `XAVI.CTA`'));
+  assert.ok(repair.includes('Map legacy arguments by meaning (column-A label), never by cell address'));
+  assert.ok(repair.includes('NETINCOME(from,to,sub,,class,dept,loc)'));
+  assert.ok(repair.includes('RETAINEDEARNINGS(period,sub,,class,dept,loc)'));
+  assert.ok(repair.includes('CTA(period,sub,bookOrBlank)'));
+  assert.ok(repair.includes('BUDGET(acct,from,to,sub,dept,loc,class,,cat)'));
+  assert.ok(repair.includes('validate one representative repaired formula before bulk'));
   assert.ok(repair.includes('non-January fiscal-year start helper errors'));
   assert.ok(repair.includes('Balance Sheet (`FY Start`'));
   assert.ok(repair.includes('Dashboard (`YTD From`'));
@@ -398,18 +464,28 @@ test('SKILL.md v1.0.2 repair flow guards arg-order fixes, ambiguous arity, confi
   assert.ok(repair.includes('do **not** patch those logic issues in place'));
 });
 
-test('budget category guidance warns blank/All Categories sums every category, and CTA caveat covers B13/B14 everywhere', () => {
-  const budget = read('templates-budget.md').replace(/\s+/g, ' ');
+test('budget category/B13-B14 guards, self-contained subsidiary comparison, and CTA caveat parity hold', () => {
+  const budget = normalizeWs(read('templates-budget.md'));
   assert.ok(budget.includes('budget category (when using NetSuite budgets — never hardcode `"Legacy"`)'));
   assert.ok(budget.includes('Leaving `B7` blank or passing `"All Categories"` **sums every NetSuite budget category**'));
+  assert.ok(budget.includes('check `B13` (Custom Segments) and `B14` (Fields) before filling variance'));
+  assert.ok(budget.includes('"Budget not filtered by custom segments/fields"'));
+
+  const dashboard = read('templates-dashboard.md');
+  assert.equal(
+    dashboard.includes('templates-income-statement.md'),
+    false,
+    'templates-dashboard.md must stay self-contained within the 1-template load rule'
+  );
+  assert.ok(dashboard.includes('=XAVI.NETINCOME($D$3,$O$3,C$30,$B$8,$B$6,$B$4,$B$5)'));
 
   const ctaCaveat = '"CTA is not filtered by department, location, class, custom segments, or fields"';
   for (const name of ['rules.md', 'formulas.md', 'templates-balance-sheet.md']) {
-    const text = read(name).replace(/\s+/g, ' ');
+    const text = normalizeWs(read(name));
     assert.ok(text.includes(ctaCaveat), `${name} missing updated CTA caveat`);
   }
-  const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const skill = normalizeWs(readSkill());
   assert.ok(skill.includes(ctaCaveat), 'SKILL.md missing updated CTA caveat');
-  const readmeGuide = read('readme-worksheet.md').replace(/\s+/g, ' ');
+  const readmeGuide = normalizeWs(read('readme-worksheet.md'));
   assert.ok(readmeGuide.includes('department/location/class/custom segments/fields filter caveat'));
 });

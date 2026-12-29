@@ -32,7 +32,7 @@ Inputs:
 - `B9` = FY start month (1–12)
 - `B10` = retained earnings GL account
 - `B11` = prior fiscal start year for comparisons (or To/as-of date for Trial Balance)
-- `B12` = as-of / last-closed month as an Excel date serial (Aging also accepts blank for today, `YYYY-MM-DD`, or `"today"`)
+- `B12` = as-of / last-closed month as an Excel date serial (Aging also accepts blank for today, strict zero-padded `YYYY-MM-DD` such as `2026-03-05`, or `"today"`)
 - `B13` = custom segments filter (optional; reserved — omit from formulas unless requested)
 - `B14` = NetSuite fields filter (optional; reserved — omit from formulas unless requested)
 

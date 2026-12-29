@@ -6,7 +6,18 @@ Use annual helpers `D3`/`O3` or an explicitly selected period range. Headers row
 subsidiary names in `C30` onward. Each column's formula references that header as its
 subsidiary argument, with `B4:B6` for other segments and `B8` for the accounting book:
 `=XAVI.TYPEBALANCE("Income",$D$3,$O$3,C$30,$B$4,$B$5,$B$6,$B$8)`.
-Use income-statement rows/calculations from `templates-income-statement.md`.
+
+Self-contained summary P&L rows (no second template file needed):
+- Row 31 **Revenue**: `TYPEBALANCE` `"Income"`
+- Row 32 **Other Income**: `TYPEBALANCE` `"OthIncome"`
+- Row 33 **Total Income**: `=C31+C32`
+- Row 35 **COGS**: `TYPEBALANCE` `"COGS"` (row 34 spacer)
+- Row 36 **Gross Profit**: `=C31-C35` (excludes Other Income)
+- Row 38 **Operating Expenses**: `TYPEBALANCE` `"Expense"` (row 37 spacer)
+- Row 39 **Operating Income**: `=C36-C38`
+- Row 41 **Other Expenses**: `TYPEBALANCE` `"OthExpense"` (row 40 spacer)
+- Row 42 **Net Income**: `=C39+C32-C41` (reconcile against `=XAVI.NETINCOME($D$3,$O$3,C$30,$B$8,$B$6,$B$4,$B$5)`)
+
 A sum of subsidiaries is not necessarily consolidated reporting: eliminations and
 currency treatment may differ. Label a simple sum explicitly or fetch the actual
 consolidated scope separately. Never silently use `B3` instead of the column header.

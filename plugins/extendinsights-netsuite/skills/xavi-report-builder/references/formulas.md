@@ -33,7 +33,7 @@ unless Custom Segments or Fields filtering was requested):
 ```excel
 =XAVI.TYPEBALANCE("Income",$D$3,$D$3,$B$3,$B$4,$B$5,$B$6,$B$8)
 =XAVI.TYPEBALANCE("Bank",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
-=XAVI.TYPEBALANCE("AcctRec",$E$14,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
+=XAVI.TYPEBALANCE("AcctRec",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8)
 =XAVI.TYPEBALANCE("UndepFunds",,$E$13,$B$3,$B$4,$B$5,$B$6,$B$8,TRUE)
 =XAVI.BALANCE($A31,$D$3,$D$3,$B$3,$B$4,$B$5,$B$6,$B$8)
 =XAVI.BUDGET($A31,$D$8,$D$9,$B$3,$B$4,$B$5,$B$6,$B$8,$B$7)
@@ -83,12 +83,13 @@ unless Custom Segments or Fields filtering was requested):
 - **AGING (`XAVI.AGING`):** Available to every licensed customer. `type` is `"AR"` or
   `"AP"`; `entity` is NetSuite's numeric internal ID (`customer.id` for AR or
   `vendor.id` for AP — never NetSuite's free-text `entityid` "Customer ID"/"Vendor ID"
-  or display name; `XAVI_NULL` matches unassigned entities); `bucket` is `"current"`,
-  `"1-30"`, `"31-60"`, `"61-90"`, `"90+"` (or `"over90"`), `"total"`, or a custom
-  day range like `"0-15"` or `"121+"`; `asOfDate` is `YYYY-MM-DD`, an Excel date
-  serial, or `"today"` (defaults to today); `ageAsOf` is the date buckets are
-  measured from (ISO date or `"today"`, defaults to today); `agingBasis` is
-  `"dueDate"` (default, falls back to transaction date) or `"transactionDate"`.
+  or display name; `"XAVI_NULL"` matches unassigned aging entities in `1.13+`, distinct
+  from `B4:B6` dimension filters); `bucket` is `"current"`, `"1-30"`, `"31-60"`,
+  `"61-90"`, `"90+"` (or `"over90"`), `"total"`, or a custom day range like `"0-15"`
+  or `"121+"`; `asOfDate` and `ageAsOf` each accept strict zero-padded `YYYY-MM-DD`,
+  an Excel date serial, or `"today"` (both default to today; `ageAsOf` is the date
+  buckets are measured from); `agingBasis` is `"dueDate"` (default, falls back to
+  transaction date) or `"transactionDate"`.
 
 ## Account types
 

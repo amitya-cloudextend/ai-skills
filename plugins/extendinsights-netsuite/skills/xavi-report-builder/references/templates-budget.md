@@ -64,10 +64,18 @@ state that comparisons are provisional until entered. Do not call `XAVI.BUDGET`.
 Preserve manually entered budgets when updating other report parts.
 
 Seed the first Actual; verify it resolves. With `B7` set to the user's chosen
-NetSuite budget category (or left blank only when they picked all categories), if
+NetSuite budget category (or left blank only when they picked all categories), check
+`B13` (Custom Segments) and `B14` (Fields) before filling variance: `XAVI.BUDGET`
+does **not** accept `customSegment` or `fields` arguments, so never silently compare
+filtered Actuals against an unfiltered NetSuite Budget. If `B13` or `B14` is
+requested, stop and offer three explicit options: (1) use a manual/external budget
+scoped to the same segment or field, (2) run **both** Actuals and NetSuite Budget
+without `B13`/`B14` so variance compares identical scope, or (3) leave NetSuite
+variance blank (or build Actuals-only) with a visible note
+`"Budget not filtered by custom segments/fields"`. When `B13`/`B14` are unused and
 blank `B3:B6`/`B8` filter scope is understood, fill directly without the
-filter/fill-scope prompts. Otherwise clarify scope first. Actuals and Budgets use
-identical segments/book. Explain `B3:B8` controls on delivery.
+filter/fill-scope prompts; otherwise clarify scope first. Actuals and Budgets must
+use identical segments and accounting book. Explain `B3:B8` controls on delivery.
 
 ## Completion and chart
 

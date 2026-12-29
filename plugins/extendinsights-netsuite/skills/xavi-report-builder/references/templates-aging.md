@@ -6,28 +6,33 @@ the optional built-in task pane alternative if the user asks for it.
 
 ## Inputs and helpers
 
-Ask for aging type (`AR` for customers or `AP` for vendors), entity list (NetSuite's
-numeric internal IDs — `customer.id` for AR or `vendor.id` for AP — and display names,
-obtained from the user, an existing sheet, or a SuiteQL / Saved Search pull; never
-invent IDs and never pass NetSuite's free-text `entityid` "Customer ID" / "Vendor ID"
-or display name into `XAVI.AGING`), as-of date (`B12`, defaults to today),
-optional `ageAsOf` date (defaults to `today`, matching NetSuite and XAVI's built-in
-Aging report — whenever the user specifies a historical `B12` date, explicitly ask
-whether to age open balances as of `today` [NetSuite default] or as of `B12`
-[point-in-time historical snapshot], and note the chosen `E14` setting in the report
-summary/README), `agingBasis` (`dueDate` default, or `transactionDate`), and bucket
-ranges (standard `current`, `1-30`, `31-60`, `61-90`, `90+`, `total` or custom day
-ranges such as `0-15`, `121+`).
+Ask for aging type (`AR` for customers or `AP` for vendors), **subsidiary &
+currency scope** (on OneWorld accounts, each `XAVI.AGING` call returns one
+subsidiary in that subsidiary's base currency — explicitly confirm whether to scope
+the whole sheet to one chosen subsidiary in `B3` [single operating subsidiary or a
+Consolidated parent for one reporting currency], or use the multi-subsidiary row
+layout below when an entity has open balances across multiple subsidiaries), entity
+list (NetSuite's numeric internal IDs — `customer.id` for AR or `vendor.id` for AP —
+and display names, obtained from the user, an existing sheet, or a SuiteQL / Saved
+Search pull; never invent IDs and never pass NetSuite's free-text `entityid`
+"Customer ID" / "Vendor ID" or display name into `XAVI.AGING`), as-of date (`B12`,
+defaults to today), optional `ageAsOf` date (defaults to `today`, matching NetSuite
+and XAVI's built-in Aging report — whenever the user specifies a historical `B12`
+date, explicitly ask whether to age open balances as of `today` [NetSuite default]
+or as of `B12` [point-in-time historical snapshot], and note the chosen `E14` setting
+in the report summary/README), `agingBasis` (`dueDate` default, or
+`transactionDate`), and bucket ranges (standard `current`, `1-30`, `31-60`, `61-90`,
+`90+`, `total` or custom day ranges such as `0-15`, `121+`).
 
 Use the shared reserved layout (`A2:B14`):
 - `B3:B6` = Subsidiary, Department, Location, Class; `B8` = Accounting Book (optional)
-- `B12` = As-of date (Excel date serial preferred; blank defaults `E13` to `"today"`; `YYYY-MM-DD` or `"today"` also accepted if typed explicitly)
+- `B12` = As-of date (Excel date serial preferred; blank defaults `E13` to `"today"`; if typed as text, use strict zero-padded `YYYY-MM-DD` such as `2026-03-05` — never unpadded `2026-3-5` — or `"today"`)
 - `B13:B14` = Custom Segments / Fields (omit from formulas unless requested)
 - `D13:E16` helpers:
   - `D13`: `As-of date` | `E13` (formula): `=IF($B$12="","today",$B$12)`
   - `D14`: `Age as of` | `E14`:
     - Default (NetSuite / built-in XAVI parity — format as `@` text before writing via `.values`): `today`
-    - Historical bucket measurement (when the user chooses to age as of `B12` — General format formula so `E14` stays in sync if `B12` changes later, locale-safe without `TEXT` date tokens): `=IF(OR($B$12="",LOWER($B$12)="today"),"today",IF(ISNUMBER($B$12),YEAR($B$12)&"-"&RIGHT("0"&MONTH($B$12),2)&"-"&RIGHT("0"&DAY($B$12),2),$B$12))`
+    - Historical bucket measurement (when the user chooses to age as of `B12` — General format formula so `E14` stays in sync if `B12` changes later; `ageAsOf` accepts Excel date serials, strict `YYYY-MM-DD`, and `"today"` directly): `=IF($B$12="","today",$B$12)`
   - `D15`: `Aging basis` | `E15` (plain text via `.values`): `dueDate` (or `transactionDate`)
   - `D16`: `Recon period` | `E16` (formula): `=IF(OR($B$12="",LOWER($B$12)="today"),DATE(YEAR(TODAY()),MONTH(TODAY()),1),IF(ISNUMBER($B$12),DATE(YEAR($B$12),MONTH($B$12),1),DATE(VALUE(LEFT($B$12,4)),VALUE(MID($B$12,6,2)),1)))`
 
@@ -61,16 +66,31 @@ sheet.getRange('C31:H31').formulas = [agingBuckets.map(b => agingFormula('AR', 3
 Add a **Total** row below the last entity using `SUM` per bucket column, plus a
 check row comparing `SUM(C..G)` to `H` (`total`) per entity or at the grand total.
 
+### Multi-subsidiary entity layout (optional)
+
+When a customer or vendor has open balances in multiple subsidiaries and the user
+wants each subsidiary shown in its own base currency on one sheet (rather than one
+Consolidated parent subsidiary in `B3` or separate tabs per subsidiary):
+- Insert a **Subsidiary** column (column `C`, shifting buckets to `D:I`) and write
+  one row per `(Entity ID, Subsidiary)` pair.
+- Reference `$C${row}` instead of `$B$3` in arg 7 of `XAVI.AGING`:
+  `=XAVI.AGING("AR",$A31,"current",$E$13,$E$14,$E$15,$C31,$B$4,$B$5,$B$6,$B$8)`.
+- Group rows by subsidiary/currency and subtotal **per currency** — never sum mixed
+  base currencies into one grand total.
+
 ## Verification and notes
 
-Seed `C31` first and confirm numeric resolution before bulk filling the entity list.
-If `XAVI.AGING` returns `#VALUE!` or `#NAME?` on first use, follow the 1.13+ version
-check and reload step in [formulas.md](formulas.md). Note that **Drill Down** works
-on `BALANCE`, `BALANCECURRENCY`, and `TYPEBALANCE` only — not `AGING`. Reconcile total
-AR/AP against `=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)` (or
-`"AcctPay"` for AP) using helper cell `$E$16` — never pass `"today"`, raw ISO text,
-or an inline `TODAY()` expression directly into `TYPEBALANCE` (for non-calendar
-NetSuite calendars, pass the matching NetSuite period name instead). Note that a
-mid-month `B12` cuts off `XAVI.AGING` on that day while `TYPEBALANCE` reflects the
-full accounting period, so later same-month transactions cause a normal difference.
-Disclose any unincluded entities or open credits.
+Seed `C31` first (or `D31` in multi-subsidiary mode) and confirm numeric resolution
+before bulk filling the entity list. If `XAVI.AGING` returns `#VALUE!` or `#NAME?`
+on first use, follow the 1.13+ version check and reload step in
+[formulas.md](formulas.md). Note that **Drill Down** works on `BALANCE`,
+`BALANCECURRENCY`, and `TYPEBALANCE` only — not `AGING`. Reconcile total AR/AP
+against `=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)` (or
+`"AcctPay"` for AP) using the **exact same subsidiary, filters, entity coverage, and
+cutoff** (reconciling per subsidiary/currency in multi-subsidiary mode) via helper
+cell `$E$16` — never pass `"today"`, raw ISO text, or an inline `TODAY()` expression
+directly into `TYPEBALANCE` (for non-calendar NetSuite calendars, pass the matching
+NetSuite period name instead). Note that a mid-month `B12` cuts off `XAVI.AGING` on
+that day while `TYPEBALANCE` reflects the full accounting period, so later same-month
+transactions cause a normal difference. Disclose any unincluded entities or open
+credits.
