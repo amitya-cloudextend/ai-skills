@@ -83,19 +83,28 @@ argument-order bugs before editing:
    `RETAINEDEARNINGS` whose final argument is an accounting book is already correct
    — check the referenced cell's label and ask the user when unclear.
 2. `XAVI.CTA` passing more than 3 arguments (v1.0.2 passed `B3:B6`; keep only
-   `period, subsidiary, accountingBook` and add the visible dept/loc/class caveat
-   note beside CTA when any of those filters is set).
+   `period, subsidiary, accountingBook` and add the visible filter caveat note
+   beside CTA when any department, location, class, custom segments (`B13`), or
+   fields (`B14`) filter is active:
+   `"CTA is not filtered by department, location, class, custom segments, or fields"`).
 3. `XAVI.BUDGET` passing the budget category in the accounting-book slot (arg 8
    instead of arg 9).
 
 Report findings in plain words with sheet name and cell count, and **ask before
 changing anything**. On yes, rewrite each flagged formula to the `formulas.md` order
-keeping the same cell references, and list what changed. If you also spot the two
-v1.0.2 report-logic bugs (cash flow residual relabeled as `"Effect of Exchange Rate"`
-or CFO Flash gross profit including Other Income), mention them and offer a rebuild
-in the new layout — do **not** patch those logic issues in place. Never rewrite
-silently, never touch formulas that already match `formulas.md`, and do not move an
-old report to the row-30 layout unless asked.
+keeping the same cell references, and list what changed. If you also spot the known
+v1.0.2 report-logic bugs — (a) cash flow residual relabeled as `"Effect of Exchange Rate"`,
+(b) CFO Flash gross profit including Other Income, or (c) non-January fiscal-year
+start helper errors on v1.0.2 Balance Sheet (`FY Start`, e.g.
+`=DATE(IF($B$12=1,$B$2,$B$2-1),$B$12,1)` shifting back a year even when the as-of
+month is on or after the fiscal start) or Dashboard (`YTD From`, e.g.
+`=TEXT(DATE($B$2,$B$7,1),"mmm-yyyy")` never shifting back when the as-of month
+precedes the fiscal start), located by label and formula since v1.0.2 cell addresses
+differ and detected by comparing the computed fiscal-start year against the as-of
+month and fiscal start month — mention them and offer a rebuild in the new layout;
+do **not** patch those logic issues in place. Never rewrite silently, never touch
+formulas that already match `formulas.md`, and do not move an old report to the
+row-30 layout unless asked.
 
 ## Gather only missing information
 

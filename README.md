@@ -54,6 +54,9 @@ How updates reach users depends on the surface:
 ai-skills/
 ├── .claude-plugin/
 │   └── marketplace.json                  # Marketplace catalog — lists one plugin per connector
+├── .github/
+│   └── workflows/
+│       └── test.yml                      # CI workflow running Node tests on PRs and pushes to main
 ├── plugins/
 │   └── extendinsights-netsuite/
 │       ├── .claude-plugin/
@@ -63,7 +66,8 @@ ai-skills/
 │               ├── SKILL.md              # Skill instructions Claude follows
 │               └── references/           # Supporting reference docs loaded on demand
 └── tests/
-    ├── templates.test.cjs                # Deterministic template & formula invariant tests
+    ├── manifests.test.cjs                # Manifest, plugins/ parity, and SKILL.md frontmatter tests
+    ├── templates.test.cjs                # Deterministic template, formula, & repair-contract tests
     └── agent-scenarios.md                # Live Excel/NetSuite manual evaluation scenarios
 ```
 

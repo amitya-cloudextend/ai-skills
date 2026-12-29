@@ -255,12 +255,47 @@ test('every NETINCOME, RETAINEDEARNINGS, and CTA formula and signature across re
   assert.deepEqual(signatureCounts, { NETINCOME: 1, RETAINEDEARNINGS: 1, CTA: 1 });
 });
 
-test('aging template fills standard buckets with v1.13 AGING argument order, protects E14 text format, prompts on historical B12, and normalizes E16 recon period', () => {
+test('aging template uses numeric internal IDs, fills standard buckets, tracks historical E14, and normalizes E16 recon period', () => {
   const agingDoc = read('templates-aging.md');
   const agingNormalized = agingDoc.replace(/\s+/g, ' ');
-  assert.ok(agingNormalized.includes('`E14` (format as `@` text before writing via `.values`)'));
+  const formulasNormalized = read('formulas.md').replace(/\s+/g, ' ');
+  const queriesNormalized = read('queries-and-searches.md').replace(/\s+/g, ' ');
+
+  assert.ok(agingNormalized.includes('numeric internal IDs — `customer.id` for AR or `vendor.id` for AP'));
+  assert.ok(agingNormalized.includes('never pass NetSuite\'s free-text `entityid`'));
+  assert.ok(formulasNormalized.includes('numeric internal ID (`customer.id` for AR or `vendor.id` for AP'));
+  assert.ok(queriesNormalized.includes('SELECT id, entityid, companyname FROM customer'));
+
+  assert.ok(agingNormalized.includes('format as `@` text before writing via `.values`): `today`'));
   assert.ok(agingNormalized.includes('whenever the user specifies a historical `B12` date, explicitly ask'));
   assert.ok(agingDoc.includes('=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)'));
+
+  const e14HistMatch = agingDoc.match(/Historical bucket measurement[\s\S]*?: `(=[^`]+)`/);
+  assert.ok(e14HistMatch, 'Missing historical E14 formula in templates-aging.md');
+  const evalHistAgeAsOf = b12 => {
+    const expr = e14HistMatch[1].slice(1)
+      .replaceAll('$B$12', 'b12')
+      .replaceAll('=', '===')
+      .replaceAll('&', '+');
+    return vm.runInNewContext(expr, {
+      b12,
+      IF: (cond, a, b) => (cond ? a : b),
+      OR: (...vals) => vals.some(Boolean),
+      LOWER: v => String(v).toLowerCase(),
+      ISNUMBER: v => v instanceof Date || typeof v === 'number',
+      YEAR: d => (d instanceof Date ? d.getUTCFullYear() : NaN),
+      MONTH: d => (d instanceof Date ? d.getUTCMonth() + 1 : NaN),
+      DAY: d => (d instanceof Date ? d.getUTCDate() : NaN),
+      RIGHT: (s, n) => String(s).slice(-n)
+    });
+  };
+  assert.equal(evalHistAgeAsOf(''), 'today');
+  assert.equal(evalHistAgeAsOf('today'), 'today');
+  assert.equal(evalHistAgeAsOf('TODAY'), 'today');
+  assert.equal(evalHistAgeAsOf(new Date(Date.UTC(2026, 2, 5))), '2026-03-05');
+  assert.equal(evalHistAgeAsOf(new Date(Date.UTC(2026, 10, 28))), '2026-11-28');
+  assert.equal(evalHistAgeAsOf('2026-04-30'), '2026-04-30');
+
   const e16Match = agingDoc.match(/`E16` \(formula\): `(=[^`]+)`/);
   assert.ok(e16Match, 'Missing E16 recon period formula in templates-aging.md');
   const evalRecon = b12 => {
@@ -367,7 +402,27 @@ test('SKILL.md v1.0.2 repair flow guards arg-order fixes, ambiguous arity, confi
   assert.ok(repair.includes('ask the user when unclear'));
   assert.ok(repair.includes('`XAVI.CTA` passing more than 3 arguments'));
   assert.ok(repair.includes('`XAVI.BUDGET` passing the budget category in the accounting-book slot'));
+  assert.ok(repair.includes('non-January fiscal-year start helper errors'));
+  assert.ok(repair.includes('Balance Sheet (`FY Start`'));
+  assert.ok(repair.includes('Dashboard (`YTD From`'));
+  assert.ok(repair.includes('located by label and formula'));
   assert.ok(repair.includes('**ask before changing anything**'));
   assert.ok(repair.includes('Never rewrite silently'));
   assert.ok(repair.includes('do **not** patch those logic issues in place'));
+});
+
+test('budget category guidance warns blank/All Categories sums every category, and CTA caveat covers B13/B14 everywhere', () => {
+  const budget = read('templates-budget.md').replace(/\s+/g, ' ');
+  assert.ok(budget.includes('budget category (when using NetSuite budgets — never hardcode `"Legacy"`)'));
+  assert.ok(budget.includes('Leaving `B7` blank or passing `"All Categories"` **sums every NetSuite budget category**'));
+
+  const ctaCaveat = '"CTA is not filtered by department, location, class, custom segments, or fields"';
+  for (const name of ['rules.md', 'formulas.md', 'templates-balance-sheet.md']) {
+    const text = read(name).replace(/\s+/g, ' ');
+    assert.ok(text.includes(ctaCaveat), `${name} missing updated CTA caveat`);
+  }
+  const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(skill.includes(ctaCaveat), 'SKILL.md missing updated CTA caveat');
+  const readmeGuide = read('readme-worksheet.md').replace(/\s+/g, ' ');
+  assert.ok(readmeGuide.includes('department/location/class/custom segments/fields filter caveat'));
 });

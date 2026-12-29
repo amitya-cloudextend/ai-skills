@@ -6,9 +6,11 @@ the optional built-in task pane alternative if the user asks for it.
 
 ## Inputs and helpers
 
-Ask for aging type (`AR` for customers or `AP` for vendors), entity list (customer or
-vendor IDs and display names — obtain from the user, an existing sheet, or a SuiteQL /
-Saved Search pull; never invent entity IDs), as-of date (`B12`, defaults to today),
+Ask for aging type (`AR` for customers or `AP` for vendors), entity list (NetSuite's
+numeric internal IDs — `customer.id` for AR or `vendor.id` for AP — and display names,
+obtained from the user, an existing sheet, or a SuiteQL / Saved Search pull; never
+invent IDs and never pass NetSuite's free-text `entityid` "Customer ID" / "Vendor ID"
+or display name into `XAVI.AGING`), as-of date (`B12`, defaults to today),
 optional `ageAsOf` date (defaults to `today`, matching NetSuite and XAVI's built-in
 Aging report — whenever the user specifies a historical `B12` date, explicitly ask
 whether to age open balances as of `today` [NetSuite default] or as of `B12`
@@ -23,18 +25,20 @@ Use the shared reserved layout (`A2:B14`):
 - `B13:B14` = Custom Segments / Fields (omit from formulas unless requested)
 - `D13:E16` helpers:
   - `D13`: `As-of date` | `E13` (formula): `=IF($B$12="","today",$B$12)`
-  - `D14`: `Age as of` | `E14` (format as `@` text before writing via `.values`): `today` by default (matches NetSuite and XAVI's built-in Aging report; write ISO `YYYY-MM-DD` matching `B12` when the user chooses historical bucket measurement; `@` prevents Excel from auto-parsing `YYYY-MM-DD` into a date serial)
+  - `D14`: `Age as of` | `E14`:
+    - Default (NetSuite / built-in XAVI parity — format as `@` text before writing via `.values`): `today`
+    - Historical bucket measurement (when the user chooses to age as of `B12` — General format formula so `E14` stays in sync if `B12` changes later, locale-safe without `TEXT` date tokens): `=IF(OR($B$12="",LOWER($B$12)="today"),"today",IF(ISNUMBER($B$12),YEAR($B$12)&"-"&RIGHT("0"&MONTH($B$12),2)&"-"&RIGHT("0"&DAY($B$12),2),$B$12))`
   - `D15`: `Aging basis` | `E15` (plain text via `.values`): `dueDate` (or `transactionDate`)
   - `D16`: `Recon period` | `E16` (formula): `=IF(OR($B$12="",LOWER($B$12)="today"),DATE(YEAR(TODAY()),MONTH(TODAY()),1),IF(ISNUMBER($B$12),DATE(YEAR($B$12),MONTH($B$12),1),DATE(VALUE(LEFT($B$12,4)),VALUE(MID($B$12,6,2)),1)))`
 
 ## Layout
 
 Headers on row 30; entity rows start on row 31. Format column `A` as `@` text before
-writing entity IDs.
+writing numeric internal IDs.
 
 | Column | Header | Contents |
 |---|---|---|
-| A | Entity ID | Customer ID (AR) or Vendor ID (AP), stored as text |
+| A | Entity ID | NetSuite numeric internal ID (`customer.id` for AR or `vendor.id` for AP — not `entityid` or name), stored as text |
 | B | Name | Customer or vendor display name |
 | C | Current | `XAVI.AGING(..., "current", ...)` |
 | D | 1–30 | `XAVI.AGING(..., "1-30", ...)` |

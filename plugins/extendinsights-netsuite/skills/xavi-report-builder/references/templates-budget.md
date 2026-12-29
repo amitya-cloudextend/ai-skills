@@ -1,14 +1,19 @@
 # Budget vs. Actual
 
 Ask for monthly/quarterly granularity, fiscal year/start month, budget source
-(NetSuite or manual), and account scope. Obtain accounts from the user or COA;
+(NetSuite or manual), budget category (when using NetSuite budgets — never hardcode
+`"Legacy"`), and account scope. Obtain accounts from the user or COA;
 never insert a fixed demo account list. Label a selected-account report as such.
 For a revenue report, reconcile the included leaf accounts to `TYPEBALANCE` `Income`
 and disclose excluded accounts. For mixed account types, group separately; do not
 label their combined sum Total Revenue or apply a universal favorable/unfavorable sign.
 
 Use shared inputs `B2:B9`. `B7` is Budget Category; `B8` is Accounting Book. Keep both
-argument positions even when the book is blank. Before NetSuite budget bulk fill,
+argument positions even when the book is blank. Leaving `B7` blank or passing
+`"All Categories"` **sums every NetSuite budget category** (which can double-count
+budgets when multiple categories such as Legacy and Revised exist); use blank or
+`"All Categories"` only when the user explicitly selects all categories, and record
+the selected `B7` category in the README worksheet. Before NetSuite budget bulk fill,
 verify one known account/month/category against the user's source. Signature and
 period rules are in `formulas.md`. If the category/book combination is unsupported,
 report that limitation instead of silently returning an unfiltered budget.
@@ -58,9 +63,11 @@ Manual-budget path: use clearly labeled input placeholders and explanatory notes
 state that comparisons are provisional until entered. Do not call `XAVI.BUDGET`.
 Preserve manually entered budgets when updating other report parts.
 
-Seed the first Actual; verify it resolves. If blank-filter scope is understood,
-fill directly without the filter/fill-scope prompts. Otherwise clarify scope first.
-Actuals and Budgets use identical segments/book. Explain `B3:B8` controls on delivery.
+Seed the first Actual; verify it resolves. With `B7` set to the user's chosen
+NetSuite budget category (or left blank only when they picked all categories), if
+blank `B3:B6`/`B8` filter scope is understood, fill directly without the
+filter/fill-scope prompts. Otherwise clarify scope first. Actuals and Budgets use
+identical segments/book. Explain `B3:B8` controls on delivery.
 
 ## Completion and chart
 

@@ -53,9 +53,10 @@ C57: =XAVI.CTA($E$13,$B$3,$B$8)
 
 Notice the positional filter order: `RETAINEDEARNINGS` and `NETINCOME` take
 `subsidiary, accountingBook, class, department, location` (`$B$3,$B$8,$B$6,$B$4,$B$5`),
-and `CTA` takes `(period, subsidiary, accountingBook)` only. When a department,
-location, or class filter is set, add a visible note beside `C57`:
-`"CTA is not filtered by department, location or class"`.
+and `CTA` takes `(period, subsidiary, accountingBook)` only. When any department,
+location, class, custom segments (`B13`), or fields (`B14`) filter is set, add a
+visible note beside `C57`:
+`"CTA is not filtered by department, location, class, custom segments, or fields"`.
 
 Omit CTA for single-currency scope; verify multi-currency inclusion and calculated
 RE treatment against NetSuite. Do not remove an unexplained difference with a plug.

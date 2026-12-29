@@ -14,8 +14,9 @@
     formula-specific leading args; `BALANCECURRENCY` inserts currency after `$B$3`).
   - `NETINCOME` and `RETAINEDEARNINGS`: `$B$3,$B$8,$B$6,$B$4,$B$5` (book before
     class, department, location).
-  - `CTA`: `$B$3,$B$8` only. When a department, location, or class filter is set,
-    place a visible note beside CTA: `"CTA is not filtered by department, location or class"`.
+  - `CTA`: `$B$3,$B$8` only. When any department, location, class, custom segments
+    (`B13`), or fields (`B14`) filter is set, place a visible note beside CTA:
+    `"CTA is not filtered by department, location, class, custom segments, or fields"`.
   - Omit `$B$13` (Custom Segments) and `$B$14` (Fields) from standard template
     formulas unless the user asked for them (passing them when the per-sheet toggle
     is off returns an error). When `$B$13`/`$B$14` (or `useSpecialAccount`) are

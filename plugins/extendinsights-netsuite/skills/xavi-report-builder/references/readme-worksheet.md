@@ -22,8 +22,8 @@ Report-specific notes:
 - Income statement: fiscal boundaries, FY naming convention, account coverage,
   net-income comparison.
 - Balance sheet: as-of date, FY start, `UnbilledRec` coverage, `B10` RE exclusion,
-  calculated RE, CTA scope (and dept/loc/class filter caveat if active), selected
-  segments/book, and observed balance check (`C62`).
+  calculated RE, CTA scope (and department/location/class/custom segments/fields
+  filter caveat if active), selected segments/book, and observed balance check (`C62`).
 - Trial balance: Excel date From/To periods (`B2`/`B11`), sign convention, leaf/parent
   handling, any hidden or deleted rows, and how to rebuild when period/filter changes.
 - Budget: selected accounts and coverage, manual-input status, `B7` category / `B8`

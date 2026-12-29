@@ -47,6 +47,10 @@ unless Custom Segments or Fields filtering was requested):
 ### Formula-specific notes
 
 - **Accounting book (`B8`):** Optional; leave empty to default to the Primary Book.
+- **Budget category (`B7`):** Used by `XAVI.BUDGET` (arg 9). Leaving `B7` blank or
+  passing `"All Categories"` omits the category filter and **sums every NetSuite
+  budget category** — confirm the user's target category for NetSuite budgets and use
+  blank / `"All Categories"` only when they explicitly request all categories.
 - **Dimension filters (`B4:B6`):** Accept a single name or ID; append
   ` (Consolidated)` after a name to include children.
 - **Custom Segments (`customSegment`, `B13`):** Penultimate argument on `BALANCE`,
@@ -72,11 +76,14 @@ unless Custom Segments or Fields filtering was requested):
   through `toPeriod`. Standard templates still pass the explicit `$E$14` FY-start
   helper for clarity.
 - **CTA filter limit:** `XAVI.CTA` takes `(period, subsidiary, accountingBook)` only.
-  Never pass department, location, class, customSegment, or fields. When a department,
-  location, or class filter is active, place a visible note beside CTA:
-  `"CTA is not filtered by department, location or class"`.
+  Never pass department, location, class, customSegment, or fields. When any
+  department, location, class, custom segments (`B13`), or fields (`B14`) filter is
+  active, place a visible note beside CTA:
+  `"CTA is not filtered by department, location, class, custom segments, or fields"`.
 - **AGING (`XAVI.AGING`):** Available to every licensed customer. `type` is `"AR"` or
-  `"AP"`; `entity` is a customer (AR) or vendor (AP) ID; `bucket` is `"current"`,
+  `"AP"`; `entity` is NetSuite's numeric internal ID (`customer.id` for AR or
+  `vendor.id` for AP — never NetSuite's free-text `entityid` "Customer ID"/"Vendor ID"
+  or display name; `XAVI_NULL` matches unassigned entities); `bucket` is `"current"`,
   `"1-30"`, `"31-60"`, `"61-90"`, `"90+"` (or `"over90"`), `"total"`, or a custom
   day range like `"0-15"` or `"121+"`; `asOfDate` is `YYYY-MM-DD`, an Excel date
   serial, or `"today"` (defaults to today); `ageAsOf` is the date buckets are

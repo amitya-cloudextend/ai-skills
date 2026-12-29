@@ -37,5 +37,7 @@ When the user runs a query in **Home → SuiteQL** or downloads a search in
   banded rows, filter headers, and NetSuite column/date formatting.
 
 Once the table lands in Excel, Claude can reference that table's columns for
-downstream summaries, pivot tables, or entity lists (such as customer/vendor IDs for
-an `XAVI.AGING` report).
+downstream summaries, pivot tables, or entity lists. For an `XAVI.AGING` report, pull
+NetSuite's numeric internal ID (`id`) alongside the display name — e.g.,
+`SELECT id, entityid, companyname FROM customer` (or `FROM vendor` for AP) — and pass
+`id`, never `entityid` or the name, into `XAVI.AGING`.
