@@ -408,37 +408,39 @@ test('aging template covers subsidiary scope, numeric internal IDs, Excel-serial
   const agingBlock = block('templates-aging.md', 'const agingBuckets');
   const expectedBuckets = ['current', '1-30', '31-60', '61-90', '90+', 'total'];
 
-  const singleCells = run(agingBlock, { multiSubsidiary: false });
-  assert.equal(singleCells.has('I31'), false, 'Single-subsidiary mode must write C31:H31 only');
-  expectedBuckets.forEach((bucket, i) => {
-    const formula = singleCells.get(`${colLetter(3 + i)}31`);
-    assert.ok(formula, `Missing ${colLetter(3 + i)}31`);
-    const match = formula.match(/^=XAVI\.AGING\(([^)]+)\)$/);
-    assert.ok(match, formula);
-    const args = match[1].split(',');
-    assert.equal(args.length, 11);
-    assert.equal(args[0], '"AR"');
-    assert.equal(args[1], '$A31');
-    assert.equal(args[2], `"${bucket}"`);
-    assert.equal(args.slice(3, 6).join(','), '$E$13,$E$14,$E$15');
-    assert.equal(args.slice(6).join(','), '$B$3,$B$4,$B$5,$B$6,$B$8');
-  });
-
-  const multiCells = run(agingBlock, { multiSubsidiary: true });
-  assert.equal(multiCells.has('C31'), false, 'Multi-subsidiary mode must preserve column C for Subsidiary');
-  expectedBuckets.forEach((bucket, i) => {
-    const formula = multiCells.get(`${colLetter(4 + i)}31`);
-    assert.ok(formula, `Missing multi-sub ${colLetter(4 + i)}31`);
-    const match = formula.match(/^=XAVI\.AGING\(([^)]+)\)$/);
-    assert.ok(match, formula);
-    const args = match[1].split(',');
-    assert.equal(args.length, 11);
-    assert.equal(args[0], '"AR"');
-    assert.equal(args[1], '$A31');
-    assert.equal(args[2], `"${bucket}"`);
-    assert.equal(args.slice(3, 6).join(','), '$E$13,$E$14,$E$15');
-    assert.equal(args.slice(6).join(','), '$C31,$B$4,$B$5,$B$6,$B$8');
-  });
+  for (const { multiSubsidiary, startCol, untouchedCell, untouchedMsg, expectedSub } of [
+    {
+      multiSubsidiary: false,
+      startCol: 3,
+      untouchedCell: 'I31',
+      untouchedMsg: 'Single-subsidiary mode must write C31:H31 only',
+      expectedSub: '$B$3'
+    },
+    {
+      multiSubsidiary: true,
+      startCol: 4,
+      untouchedCell: 'C31',
+      untouchedMsg: 'Multi-subsidiary mode must preserve column C for Subsidiary',
+      expectedSub: '$C31'
+    }
+  ]) {
+    const cells = run(agingBlock, { multiSubsidiary });
+    assert.equal(cells.has(untouchedCell), false, untouchedMsg);
+    expectedBuckets.forEach((bucket, i) => {
+      const cell = `${colLetter(startCol + i)}31`;
+      const formula = cells.get(cell);
+      assert.ok(formula, `Missing ${cell} (multiSubsidiary=${multiSubsidiary})`);
+      const match = formula.match(/^=XAVI\.AGING\(([^)]+)\)$/);
+      assert.ok(match, formula);
+      const args = match[1].split(',');
+      assert.equal(args.length, 11);
+      assert.equal(args[0], '"AR"');
+      assert.equal(args[1], '$A31');
+      assert.equal(args[2], `"${bucket}"`);
+      assert.equal(args.slice(3, 6).join(','), '$E$13,$E$14,$E$15');
+      assert.equal(args.slice(6).join(','), `${expectedSub},$B$4,$B$5,$B$6,$B$8`);
+    });
+  }
 });
 
 test('range table reserves A2:B14 (including B13/B14) and G13:H16', () => {
@@ -524,7 +526,7 @@ test('SKILL.md v1.0.2 repair flow loads formulas.md, maps legacy slots by label,
   assert.ok(repair.includes('do **not** patch those logic issues in place'));
 });
 
-test('budget category/B13-B14 guards, Refresh All period rules, self-contained subsidiary comparison, and CTA caveat parity hold', () => {
+test('rules.md Refresh All period guidance matches v1.13 formula reader', () => {
   const rulesText = normalizeWs(read('rules.md'));
   assert.equal(
     rulesText.includes('XAVI resolves `DATE`, `DAY`, `EDATE`, `EOMONTH`, `MONTH`, `TEXT`, and `YEAR`'),
@@ -535,6 +537,9 @@ test('budget category/B13-B14 guards, Refresh All period rules, self-contained s
   assert.ok(rulesText.includes('literal-plus-cell `&` concatenation'));
   assert.ok(rulesText.includes('`EOMONTH($B$12,0)`'));
   assert.ok(rulesText.includes('skipped on Refresh All'));
+});
+
+test('budget category/B13-B14 guards, self-contained subsidiary comparison, and CTA caveat parity hold', () => {
   const budget = normalizeWs(read('templates-budget.md'));
   assert.ok(budget.includes('budget category (when using NetSuite budgets — never hardcode `"Legacy"`)'));
   assert.ok(budget.includes('Leaving `B7` blank or passing `"All Categories"` **sums every NetSuite budget category**'));

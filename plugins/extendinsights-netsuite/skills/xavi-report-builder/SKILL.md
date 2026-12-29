@@ -125,10 +125,10 @@ precedes the fiscal start), (d) Quarterly YoY quarter-boundary helpers using
 April-FY 2025 Q4 evaluate to Jan–Mar 2025), or (e) v1.0.2 Dashboard
 `"Other Income/(Expense)"` calling only `XAVI.TYPEBALANCE("OthIncome",...)`
 (omitting `"OthExpense"`) or Deferred Revenue passing invalid `"DeferRev"` instead of
-`"DeferRevenue"`, located by label and formula since v1.0.2 cell addresses differ and
-detected by comparing the computed fiscal-start/quarter year against the as-of month
-and fiscal start month — mention them and offer a rebuild in the new layout; do
-**not** patch those logic issues in place. Never rewrite silently, never touch
+`"DeferRevenue"`, located by label and formula since v1.0.2 cell addresses differ
+(with (c)–(d) detected by comparing the computed fiscal-start/quarter year against the
+as-of month and fiscal start month) — mention them and offer a rebuild in the new
+layout; do **not** patch those logic issues in place. Never rewrite silently, never touch
 formulas that already match `formulas.md`, and do not move an old report to the
 row-30 layout unless asked.
 
