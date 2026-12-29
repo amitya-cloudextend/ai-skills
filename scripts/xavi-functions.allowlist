@@ -1,13 +1,26 @@
-# Deliberate exceptions for scripts/check-xavi-functions.mjs — one XAVI function name per
-# line, with or without the "XAVI." prefix; "#" starts a comment. Case-insensitive.
+# Scoped exceptions for scripts/check-xavi-functions.mjs.
 #
-# Add a name here ONLY when the skill mentions it on purpose even though the FRE runtime
-# (etc/xlnf/src/functions.json in cloudextend/client-apps) does not define it, and say why.
-# The check reports an entry as stale once the runtime gains the function or the skill
-# stops mentioning it — remove it then.
+# One exception per line, three TAB-separated fields:
+#
+#   NAME<TAB>relative/file/path.md<TAB>required text on the same line
+#
+# - NAME: the XAVI function name, with or without the "XAVI." prefix; case-insensitive.
+# - path: the file the exception applies to, relative to the repository root.
+# - text: text that must appear on the same line as the occurrence (e.g. the sentence that
+#   tells Claude the function does NOT exist). Matched literally, case-sensitive.
+#
+# An occurrence of NAME is exempt ONLY when it is in that file AND its line contains that
+# text. Every other occurrence of the same name — in another file, on another line, or as a
+# real `=XAVI.NAME(...)` call — still fails the check. A bare NAME with no path and text is
+# rejected (exit 2). Lines starting with "#" are comments; inline "#" is not a comment.
+#
+# Add an entry here ONLY when the skill mentions a function on purpose even though the FRE
+# runtime (etc/xlnf/src/functions.json in cloudextend/client-apps) does not define it, and
+# say why. The check reports an entry as stale once the runtime gains the function or the
+# named line no longer exists — remove it then. Editing the warning sentence in the skill
+# requires updating the text field here.
 
-# references/formulas.md tells Claude these do NOT exist ("There is no XAVI.SPECTYPE or
-# XAVI.SPECACCTTYPE function") so it does not hallucinate them for Retained Earnings lookups.
-# They are negative mentions, not drift.
-XAVI.SPECTYPE
-XAVI.SPECACCTTYPE
+# references/formulas.md tells Claude these do NOT exist so it does not hallucinate them for
+# Retained Earnings lookups. They are negative mentions on one line, not drift.
+XAVI.SPECTYPE	plugins/extendinsights-netsuite/skills/xavi-report-builder/references/formulas.md	There is no `XAVI.SPECTYPE` or `XAVI.SPECACCTTYPE` function
+XAVI.SPECACCTTYPE	plugins/extendinsights-netsuite/skills/xavi-report-builder/references/formulas.md	There is no `XAVI.SPECTYPE` or `XAVI.SPECACCTTYPE` function
