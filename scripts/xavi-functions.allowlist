@@ -1,0 +1,13 @@
+# Deliberate exceptions for scripts/check-xavi-functions.mjs — one XAVI function name per
+# line, with or without the "XAVI." prefix; "#" starts a comment. Case-insensitive.
+#
+# Add a name here ONLY when the skill mentions it on purpose even though the FRE runtime
+# (etc/xlnf/src/functions.json in cloudextend/client-apps) does not define it, and say why.
+# The check reports an entry as stale once the runtime gains the function or the skill
+# stops mentioning it — remove it then.
+
+# references/formulas.md tells Claude these do NOT exist ("There is no XAVI.SPECTYPE or
+# XAVI.SPECACCTTYPE function") so it does not hallucinate them for Retained Earnings lookups.
+# They are negative mentions, not drift.
+XAVI.SPECTYPE
+XAVI.SPECACCTTYPE
