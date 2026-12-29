@@ -270,38 +270,11 @@ test('aging template uses numeric internal IDs, fills standard buckets, tracks h
   assert.ok(agingNormalized.includes('whenever the user specifies a historical `B12` date, explicitly ask'));
   assert.ok(agingDoc.includes('=XAVI.TYPEBALANCE("AcctRec",,$E$16,$B$3,$B$4,$B$5,$B$6,$B$8)'));
 
-  const e14HistMatch = agingDoc.match(/Historical bucket measurement[\s\S]*?: `(=[^`]+)`/);
-  assert.ok(e14HistMatch, 'Missing historical E14 formula in templates-aging.md');
-  const evalHistAgeAsOf = b12 => {
-    const expr = e14HistMatch[1].slice(1)
+  const evalB12Formula = (formula, b12) => {
+    const expr = formula.slice(1)
       .replaceAll('$B$12', 'b12')
       .replaceAll('=', '===')
       .replaceAll('&', '+');
-    return vm.runInNewContext(expr, {
-      b12,
-      IF: (cond, a, b) => (cond ? a : b),
-      OR: (...vals) => vals.some(Boolean),
-      LOWER: v => String(v).toLowerCase(),
-      ISNUMBER: v => v instanceof Date || typeof v === 'number',
-      YEAR: d => (d instanceof Date ? d.getUTCFullYear() : NaN),
-      MONTH: d => (d instanceof Date ? d.getUTCMonth() + 1 : NaN),
-      DAY: d => (d instanceof Date ? d.getUTCDate() : NaN),
-      RIGHT: (s, n) => String(s).slice(-n)
-    });
-  };
-  assert.equal(evalHistAgeAsOf(''), 'today');
-  assert.equal(evalHistAgeAsOf('today'), 'today');
-  assert.equal(evalHistAgeAsOf('TODAY'), 'today');
-  assert.equal(evalHistAgeAsOf(new Date(Date.UTC(2026, 2, 5))), '2026-03-05');
-  assert.equal(evalHistAgeAsOf(new Date(Date.UTC(2026, 10, 28))), '2026-11-28');
-  assert.equal(evalHistAgeAsOf('2026-04-30'), '2026-04-30');
-
-  const e16Match = agingDoc.match(/`E16` \(formula\): `(=[^`]+)`/);
-  assert.ok(e16Match, 'Missing E16 recon period formula in templates-aging.md');
-  const evalRecon = b12 => {
-    const expr = e16Match[1].slice(1)
-      .replaceAll('$B$12', 'b12')
-      .replaceAll('=', '===');
     return vm.runInNewContext(expr, {
       b12,
       TODAY: () => new Date(Date.UTC(2026, 11, 28)),
@@ -311,17 +284,31 @@ test('aging template uses numeric internal IDs, fills standard buckets, tracks h
       ISNUMBER: v => v instanceof Date || typeof v === 'number',
       YEAR: d => (d instanceof Date ? d.getUTCFullYear() : NaN),
       MONTH: d => (d instanceof Date ? d.getUTCMonth() + 1 : NaN),
+      DAY: d => (d instanceof Date ? d.getUTCDate() : NaN),
       DATE: (y, m, d) => new Date(Date.UTC(y, m - 1, d)),
       LEFT: (s, n) => String(s).slice(0, n),
+      RIGHT: (s, n) => String(s).slice(-n),
       MID: (s, start, len) => String(s).slice(start - 1, start - 1 + len),
       VALUE: s => Number(s)
     });
   };
-  assert.equal(iso(evalRecon('')), '2026-12-01');
-  assert.equal(iso(evalRecon('today')), '2026-12-01');
-  assert.equal(iso(evalRecon('TODAY')), '2026-12-01');
-  assert.equal(iso(evalRecon(new Date(Date.UTC(2026, 2, 15)))), '2026-03-01');
-  assert.equal(iso(evalRecon('2026-03-15')), '2026-03-01');
+
+  const e14HistMatch = agingDoc.match(/Historical bucket measurement[^\n]*?: `(=[^`]+)`/);
+  assert.ok(e14HistMatch, 'Missing historical E14 formula in templates-aging.md');
+  assert.equal(evalB12Formula(e14HistMatch[1], ''), 'today');
+  assert.equal(evalB12Formula(e14HistMatch[1], 'today'), 'today');
+  assert.equal(evalB12Formula(e14HistMatch[1], 'TODAY'), 'today');
+  assert.equal(evalB12Formula(e14HistMatch[1], new Date(Date.UTC(2026, 2, 5))), '2026-03-05');
+  assert.equal(evalB12Formula(e14HistMatch[1], new Date(Date.UTC(2026, 10, 28))), '2026-11-28');
+  assert.equal(evalB12Formula(e14HistMatch[1], '2026-04-30'), '2026-04-30');
+
+  const e16Match = agingDoc.match(/`E16` \(formula\): `(=[^`]+)`/);
+  assert.ok(e16Match, 'Missing E16 recon period formula in templates-aging.md');
+  assert.equal(iso(evalB12Formula(e16Match[1], '')), '2026-12-01');
+  assert.equal(iso(evalB12Formula(e16Match[1], 'today')), '2026-12-01');
+  assert.equal(iso(evalB12Formula(e16Match[1], 'TODAY')), '2026-12-01');
+  assert.equal(iso(evalB12Formula(e16Match[1], new Date(Date.UTC(2026, 2, 15)))), '2026-03-01');
+  assert.equal(iso(evalB12Formula(e16Match[1], '2026-03-15')), '2026-03-01');
 
   const cells = run(block('templates-aging.md', 'const agingBuckets'));
   const expectedBuckets = ['current', '1-30', '31-60', '61-90', '90+', 'total'];
