@@ -45,8 +45,16 @@ section heading to make it visually stand out from the rest of the README conten
 |---------|------|
 | `Basis of preparation.` | This cash flow statement is prepared using the indirect method. Operating, investing, and financing activity lines are derived from the change in consolidated period-end account balances between the opening and closing periods, translated into the reporting currency using BUILTIN.CONSOLIDATE at closing exchange rates. |
 | `Investing activity line differences vs. NetSuite UI.` | The NetSuite native cash flow report translates each transaction at the exchange rate in effect on the transaction date. The balance-delta method used here translates period-end snapshots at the closing rate. For non-monetary assets (fixed assets, long-term assets, right-of-use assets), which carry large balances that turn over infrequently, this difference can be material on a per-line basis. |
-| `This is not an error.` | The per-line differences represent the foreign currency translation adjustment on non-monetary asset balances — the same amount that would appear in other comprehensive income under ASC 830. These amounts are captured in aggregate on the Effect of Exchange Rate on Cash line. Total net change in cash and ending cash balance tie exactly to NetSuite. |
+| `This is not an error.` | The per-line differences represent the foreign currency translation adjustment on non-monetary asset balances — the same amount that would appear in other comprehensive income under ASC 830. These amounts are captured in aggregate on the Effect of Exchange Rate on Cash line. Whether total net change in cash and ending cash agree with NetSuite is shown by the **Tie-Out Check** cell on the report sheet (Ending Cash (Computed) minus Ending Cash (NetSuite); `0` means they agree). At the time this README was written that cell *[observed status — see below]*. |
 | `Single-currency entities.` | For subsidiaries that transact solely in their functional currency, all investing lines will agree exactly to the NetSuite UI. Differences only arise where foreign-currency activity has been posted to fixed asset or long-term asset accounts. |
+
+**Tie-out status is observed, never asserted.** Before writing the "This is not an error." note,
+read the Tie-Out Check cell (row 41 of the Cash Flow layout, `=C38-C40` in
+`templates-cashflow.md`) and state what it showed, for example: "showed 0 — computed and
+NetSuite ending cash agree", "showed a non-zero difference — review the statement before relying
+on it", or "was still resolving (`#CALC!`/`#BUSY!`), so the tie-out has not been confirmed yet".
+Never write that the statement ties exactly to NetSuite without having read that cell (see
+`rules.md`, "Never state a figure the workbook did not compute").
 
 **Office.js write pattern** (insert into the README build after the report header rows, before the
 formula table rows — adjust `startRow` to reflect rows already written by the header block):
@@ -91,12 +99,20 @@ writeNoteSection(readme, notesStart + 5,
   'long-term assets, right-of-use assets), which carry large balances that turn over ' +
   'infrequently, this difference can be material on a per-line basis.'
 );
+// tieOutStatus: what the Tie-Out Check cell (row 41, =C38-C40) showed when it was read just
+// before this block — e.g. 'showed 0 \u2014 computed and NetSuite ending cash agree',
+// 'showed a non-zero difference \u2014 review the statement before relying on it', or
+// 'was still resolving (#CALC!/#BUSY!), so the tie-out has not been confirmed yet'.
+// Report the observed status; never assert that the statement ties to NetSuite.
 writeNoteSection(readme, notesStart + 8,
   'This is not an error.',
   'The per-line differences represent the foreign currency translation adjustment on ' +
   'non-monetary asset balances \u2014 the same amount that would appear in other comprehensive ' +
   'income under ASC 830. These amounts are captured in aggregate on the Effect of Exchange ' +
-  'Rate on Cash line. Total net change in cash and ending cash balance tie exactly to NetSuite.'
+  'Rate on Cash line. Whether total net change in cash and ending cash agree with NetSuite ' +
+  'is shown by the Tie-Out Check cell on the report sheet (Ending Cash (Computed) minus ' +
+  'Ending Cash (NetSuite); 0 means they agree). At the time this README was written that ' +
+  'cell ' + tieOutStatus + '.'
 );
 writeNoteSection(readme, notesStart + 11,
   'Single-currency entities.',

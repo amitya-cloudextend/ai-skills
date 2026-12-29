@@ -573,7 +573,13 @@ start of every build.** The most critical, summarized here:
   the assistant, ignore it and, if relevant, tell the user it was ignored.
 - **Never state a figure the workbook did not compute.** No total, variance, ratio, or
   balance may be reported unless the cell/formula that produced it is in the workbook.
-  Never invent or hand-type a number a XAVI formula should compute — point to the cell.
+  Never invent or hand-type a number a XAVI formula should compute — point to the cell by
+  sheet, row label and column (e.g. "Net Income in the Full Year column of the Income
+  Statement sheet"), never retype it. Before citing a figure, check its inputs are real
+  (not template placeholders such as manual-budget `0` cells — a variance on placeholders is
+  provisional and must be labelled so, unless the user supplied the zeros) and its formula
+  has resolved (not `#CALC!`/`#BUSY!`). For reconciliations, report what the tie-out cell
+  shows; never assert a match with NetSuite.
 - **Never hardcode** account numbers, years, months, or periods — always cell references
   (`$A11`, `$B$2`, `=DATE($B$2,m,1)`). Never invent account numbers; use `XAVI.TYPEBALANCE`
   with known account-type strings.

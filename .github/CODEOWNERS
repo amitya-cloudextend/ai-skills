@@ -1,3 +1,6 @@
 # Default ownership for this repository.
 * @cloudextend/codeowners-core
 /.github/ @cloudextend/codeowners-core
+# ExtendInsights for NetSuite plugin (xavi-report-builder skill): the skill's owning team and
+# its product owner. Every owner listed here must have write access to this repository.
+/plugins/extendinsights-netsuite/ @cloudextend/codeowners-extendinsights @anudeep-cloudextend

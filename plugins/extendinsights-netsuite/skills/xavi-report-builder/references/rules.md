@@ -29,10 +29,23 @@
 - **Never state a figure the workbook did not compute.** Never report, summarise, or state a
   figure (total, variance, ratio, balance) unless the cell and formula that produced it are
   present in the workbook. Never invent, estimate, or hand-type a number that a XAVI formula
-  should compute — write the formula and let it resolve. When referring to a figure in chat,
-  the task pane, or the README, point to the cell (e.g. "Net Income in O22") rather than
-  retyping the number; if the cell is still `#CALC!`/`#BUSY!`, say it is still resolving
-  rather than guessing a value.
+  should compute — write the formula and let it resolve. A cell address and a formula alone
+  do not make a figure ready to report. Before citing one, check that:
+  - **its essential inputs are populated** — not template placeholders such as the `0`
+    budget cells the manual-budget path writes (`references/templates-budget.md`, "Budget
+    source: Somewhere else"). A variance or ratio whose inputs are still placeholders is
+    **provisional**: if you mention it at all, label it provisional and say which inputs are
+    placeholders. A zero the user deliberately supplied (e.g. "there is no budget for this
+    line") is a real input, not a placeholder;
+  - **its formula has resolved** — not `#CALC!`/`#BUSY!`. If it is still resolving, say so
+    rather than guessing a value.
+  When referring to a figure in chat, the task pane, or the README, point to the cell rather
+  than retyping the number — e.g. "Net Income in the Full Year column of the Income Statement
+  sheet". Derive the address from the sheet itself and check the row label; one workbook can
+  hold several reports and layouts differ. For reconciliations (e.g. the Cash Flow Tie-Out
+  Check row, `references/templates-cashflow.md`), report what the tie-out cell shows — `0`,
+  a non-zero difference, or still resolving — rather than asserting that the statement ties
+  to NetSuite.
 
 - **Use native input boxes for discrete user inputs.** When collecting a single value
   (account number, year, company name, hex color code, etc.), use the `ask_user_input`
