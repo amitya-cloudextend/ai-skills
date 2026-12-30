@@ -30,17 +30,16 @@ claude plugin install extendinsights-netsuite@cloudextend
 ```
 Installs at user scope by default — available in all your sessions.
 
-**Teams (Claude Team/Enterprise organizations):**
-An organization owner adds this repository under
-**Organization settings → Plugins → Add plugin → GitHub** with automatic
-sync enabled. All members receive the plugin and its updates — no
-individual installs needed.
+**Teams:**
+An organization owner can distribute the plugin through the plugin controls available
+to their plan. Verify installation and update policy on the target surface; managed
+distribution does not establish that every member has received the latest version.
 
 ## Updating
 Bump `"version"` in the relevant `plugin.json` on every release you want users to receive.
 How updates reach users depends on the surface:
 - **Claude.ai, Desktop, and org-managed installs with auto-sync** — updates apply
-  automatically shortly after the push; no user action needed.
+  according to that surface’s sync policy. Verify the installed version after release.
 - **Claude Code / CLI** — installed plugins are not upgraded by a marketplace refresh.
   Run:
 ```bash
@@ -58,19 +57,24 @@ ai-skills/
 ├── .github/
 │   ├── CODEOWNERS                        # Review ownership (@cloudextend/codeowners-core)
 │   └── workflows/
+│       ├── test.yml                      # CI workflow running Node tests on PRs and pushes to main
 │       └── xavi-function-check.yml       # CI: skill XAVI.* names vs the FRE runtime
 ├── scripts/
 │   ├── check-xavi-functions.mjs          # The check itself (Node 20+, no dependencies)
 │   ├── check-xavi-functions.test.mjs     # Its tests (node --test, temp-dir fixtures)
 │   └── xavi-functions.allowlist          # Scoped exceptions (name, file, line text), with reasons
-└── plugins/
-    └── extendinsights-netsuite/
-        ├── .claude-plugin/
-        │   └── plugin.json               # Plugin manifest (name, version, author, etc.)
-        └── skills/
-            └── xavi-report-builder/
-                ├── SKILL.md               # Skill instructions Claude follows
-                └── references/            # Supporting reference docs loaded on demand
+├── plugins/
+│   └── extendinsights-netsuite/
+│       ├── .claude-plugin/
+│       │   └── plugin.json               # Plugin manifest (name, version, author, etc.)
+│       └── skills/
+│           └── xavi-report-builder/
+│               ├── SKILL.md              # Skill instructions Claude follows
+│               └── references/           # Supporting reference docs loaded on demand
+└── tests/
+    ├── manifests.test.cjs                # Manifest, plugins/ parity, and SKILL.md frontmatter tests
+    ├── templates.test.cjs                # Deterministic template, formula, & repair-contract tests
+    └── agent-scenarios.md                # Live Excel/NetSuite manual evaluation scenarios
 ```
 
 **Grain of separation: one plugin per connector**, not per platform. `extendinsights-netsuite`
@@ -105,8 +109,18 @@ Renaming before first publish, as done here, avoids needing this.
 claude plugin validate .
 ```
 
-Checks `marketplace.json` and every plugin's `plugin.json` / `SKILL.md` frontmatter for schema
-errors, duplicate names, and path issues.
+Validate the connector separately and run the template regression checks (Node.js 22+):
+
+```bash
+claude plugin validate plugins/extendinsights-netsuite
+node --test tests/*.test.cjs
+```
+
+Manifest validation checks packaging; it does not establish formula correctness or
+agent behavior. The tests execute selected bundled JavaScript examples with a write
+capture and evaluate date/column invariants. They do not connect to Excel or NetSuite.
+Before release, exercise the scenarios in `tests/agent-scenarios.md` with the installed
+add-in and verify the generated workbook against source figures.
 
 ## CI: XAVI function-name check
 
