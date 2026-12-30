@@ -1,4 +1,4 @@
 # Default ownership for this repository.
 * @cloudextend/codeowners-core
 /.github/ @cloudextend/codeowners-core
-/plugins/extendinsights-netsuite/ @cloudextend/codeowners-extendinsights @cloudextend/codeowners-core
+/plugins/extendinsights-netsuite/ @cloudextend/codeowners-extendinsights
