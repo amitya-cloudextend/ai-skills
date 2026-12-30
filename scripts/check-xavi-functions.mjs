@@ -52,9 +52,11 @@ const XAVI_IDENTIFIER = /XAVI\.[A-Za-z_][A-Za-z0-9_.]*/gi;
 // A bare ALL-CAPS identifier with word boundaries: not preceded by an identifier character or
 // "." (so the NAME inside XAVI.NAME is not counted twice and foo.NAME or lower-case JavaScript
 // identifiers are not treated as XAVI names) and not followed by an identifier character (so
-// CTAs is not CTA). Group 3 captures the "(" that makes it a call. Which names are kept is
-// decided in collectReferences().
-const BARE_IDENTIFIER = /(^|[^A-Za-z0-9_.])([A-Z_][A-Z0-9_]*)(?![A-Za-z0-9_])(\()?/g;
+// CTAs is not CTA). Both boundaries are lookarounds, so the match is exactly the identifier:
+// group 1, captured inside the lookahead, is the "(" that makes it a call, and it is NOT
+// consumed — otherwise the name right after it, as in SUM(GONE(1)), would have no delimiter
+// of its own and be skipped. Which names are kept is decided in collectReferences().
+const BARE_IDENTIFIER = /(?<![A-Za-z0-9_.])[A-Z_][A-Z0-9_]*(?![A-Za-z0-9_])(?=(\()?)/g;
 const DEFAULT_ROOT = 'plugins';
 const DEFAULT_ALLOWLIST = 'scripts/xavi-functions.allowlist';
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
@@ -163,12 +165,12 @@ function collectReferences(files, rootDir, runtime) {
   for (const { file, lines } of sources) {
     lines.forEach((text, index) => {
       for (const match of text.matchAll(BARE_IDENTIFIER)) {
-        const name = match[2];
+        const name = match[0];
         const key = name.toUpperCase();
-        const isCall = match[3] === '(';
+        const isCall = match[1] === '(';
         const inRuntime = runtime.has(key);
         const keep = isCall ? inRuntime || prefixed.has(key) : prefixed.has(key) && !inRuntime;
-        if (keep) add(`XAVI.${name}`, file, index + 1, text, match.index + match[1].length, name.length);
+        if (keep) add(`XAVI.${name}`, file, index + 1, text, match.index, name.length);
       }
     });
   }

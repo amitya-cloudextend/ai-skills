@@ -324,6 +324,29 @@ test('REGRESSION: a function the runtime removed is reported at its bare call an
   assert.doesNotMatch(stdout, /BALANCES|SUM|DATE/);
 });
 
+test('REGRESSION: a bare call nested directly inside another call (SUM(GONE(1))) is reported', () => {
+  // The manifest no longer ships GONE. On line 2 the bare call follows the "(" of SUM with no
+  // other delimiter in between; it must be listed next to the prefixed mention on line 1.
+  // Line 3 holds only look-alikes: a dotted name, and longer names that merely start with a
+  // function name. None of them is a match — foo.BALANCE( and BALANCES( would otherwise make
+  // BALANCE count as referenced.
+  const dir = fixture({
+    [SKILL_FILE]: [
+      'Legacy filters used `XAVI.GONE`.',
+      '`=SUM(GONE(1))` nests the bare call.',
+      '`foo.GONE(1)`, `GONES(2)`, `foo.BALANCE(3)` and `BALANCES(4)` are something else.',
+    ].join('\n'),
+    'functions.json': manifest('BALANCE'),
+  });
+  const { code, stdout, stderr } = run(dir, '--functions', 'functions.json');
+  assert.equal(code, 1, stdout);
+  assert.equal(block(stdout, 'MISSING from runtime (1)'), `${MISSING_HEADER(1)}\n  - XAVI.GONE  (${SKILL_FILE}:1, ${SKILL_FILE}:2)`);
+  assert.match(stderr, /FAIL: 1 XAVI function name/);
+  assert.match(stdout, /Referenced XAVI functions: 1/);
+  assert.match(stdout, /never references \(1\):\n  - XAVI\.BALANCE/);
+  assert.doesNotMatch(stdout, /GONES|BALANCES|SUM/);
+});
+
 test('a bare call that is never written with the prefix anywhere cannot be detected (documented limitation)', () => {
   const dir = fixture({
     [SKILL_FILE]: '`=BALANCE($A12)` and `=XAVI.NETINCOME($B$10)`\n',

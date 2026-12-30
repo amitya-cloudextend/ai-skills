@@ -134,9 +134,10 @@ functions the skill never references (see "Public logs" below for what CI prints
 **Bare names.** Names written without the prefix are resolved against the **union** of the
 runtime manifest and every `XAVI.<NAME>` mentioned anywhere in the skill:
 - a bare call such as `=BALANCE(` or `TYPEBALANCE("Equity")` (ALL-CAPS identifier followed
-  by `(`) counts as a use when its name is in that union; a bare call whose name is in the
-  union but **not** in the manifest is reported as missing with its `file:line`, so a
-  function the runtime removes is caught even where the skill only used the bare name;
+  by `(`, including one nested directly inside another call such as `SUM(BALANCE(`) counts
+  as a use when its name is in that union; a bare call whose name is in the union but
+  **not** in the manifest is reported as missing with its `file:line`, so a function the
+  runtime removes is caught even where the skill only used the bare name;
 - a bare ALL-CAPS word without `(` (for example the function list in the `SKILL.md`
   description) is reported only for a name that is mentioned with the prefix somewhere *and*
   missing from the manifest — so every stale mention of a removed function is listed, while
@@ -170,8 +171,8 @@ node --test 'scripts/*.test.mjs'   # Node 22+; on Node 20 pass the file name ins
 **Deliberate exceptions** go in `scripts/xavi-functions.allowlist`, one per line as
 `NAME<TAB>relative/file/path.md<TAB>required text on the same line`, with a comment saying
 why. An occurrence is exempt **only** in that file and only when it lies *inside* that text
-on its line — for example the sentence in `references/formulas.md` that tells Claude a
-function does *not* exist. The same name anywhere else — another file, another line, or a
+on its line — for example a sentence that tells Claude a function does *not* exist. The
+same name anywhere else — another file, another line, or a
 real `=XAVI.NAME(...)` call even when it is appended to the very line that carries the
 exempt sentence — still fails. A bare name with no file and text is rejected (exit `2`). The
 check reports an entry as stale once the runtime gains the function or the named line no
@@ -209,23 +210,38 @@ fetch is rejected. Node 24; actions are pinned to commit SHAs.
   forks, so on those the tests run but the check itself stops at "secret is not set", and
   the PR shows **no** comparison against the runtime. Because merging to `main` *is*
   publication (see "Release checklist"), a release from a fork must have a **passing check
-  recorded against the exact release revision and the current manifest before merge**,
-  in one of two ways:
-  1. a maintainer with write access pushes the fork's release revision to a branch inside
-     `cloudextend/ai-skills` and gets a run **with the secret** by any of: opening a pull
-     request from that internal branch (a PR from a branch inside this repository, not from
-     a fork, receives the secret), pushing it to a `release/**` branch (the workflow's `push`
-     trigger covers `main` and `release/**`; pushing to any other branch starts no run), or
-     running *XAVI function check* manually (`workflow_dispatch`) on that branch; or
-  2. a maintainer runs the checker locally **with `--ci`** against the fork's head commit
-     with an authorised `client-apps` checkout or token:
+  recorded against the exact release revision and the current manifest before merge**.
+  The default way to get one runs nothing from the fork:
+  1. **Default — the trusted checker, run locally with `--ci`.** A maintainer checks out
+     the fork's head commit in a separate directory and runs **this repository's `main`
+     copy** of the checker and allowlist against the fork's `plugins/` Markdown, with an
+     authorised `client-apps` checkout or token:
      ```bash
-     node scripts/check-xavi-functions.mjs --ci --functions ../client-apps/etc/xlnf/src/functions.json
+     # in a checkout of the fork's head commit (e.g. ../ai-skills-fork); ../ai-skills is main
+     node ../ai-skills/scripts/check-xavi-functions.mjs --ci \
+       --allowlist ../ai-skills/scripts/xavi-functions.allowlist \
+       --functions ../client-apps/etc/xlnf/src/functions.json
      ```
-     and pastes the output (including the commit SHA) in the PR. `--ci` is required because
-     the default output lists the runtime functions the skill never references — names from
-     the private manifest that must not be published in a public PR; `--ci` prints only
-     their count.
+     and pastes the output (including the fork's commit SHA) in the PR. Only the `*.md`
+     files under the fork's `plugins/` (the default `--root`) are read; the fork's own
+     `scripts/`, allowlist and workflow files are never executed or consulted. Run it from
+     the fork checkout, as shown, because scan paths and allowlist entries are relative to
+     the working directory. `--ci` is required because the default output lists the runtime
+     functions the skill never references — names from the private manifest that must not
+     be published in a public PR; `--ci` prints only their count.
+  2. **Exception — push the revision to a branch inside this repository.** A maintainer with
+     write access may instead push the fork's release revision to a branch inside
+     `cloudextend/ai-skills` and get a run **with the secret**: a pull request from that
+     internal branch (a PR from a branch inside this repository, not from a fork, receives
+     the secret), a push to a `release/**` branch (the workflow's `push` trigger covers
+     `main` and `release/**`; pushing to any other branch starts no run), or a manual *XAVI
+     function check* run (`workflow_dispatch`) on that branch. **Do this only for a revision
+     the maintainer has reviewed in full — explicitly including `.github/workflows/` and
+     `scripts/` — from a trusted contributor.** That run executes the workflow files and
+     scripts *of the pushed revision* with access to `CLIENT_APPS_READ_TOKEN`, before any
+     other review, so pushing an unreviewed fork revision hands the fork's code the token
+     that reads the private `client-apps` repository. If the revision has not been reviewed
+     to that standard, use option 1.
   The post-merge run on `main` is a follow-up confirmation only, not the gate.
 
 ## Release checklist
@@ -238,19 +254,21 @@ Before bumping a plugin version and publishing:
    `cloudextend/ai-skills`, push to `release/**`, or a manual run), or a maintainer ran
    `node scripts/check-xavi-functions.mjs --ci --functions …` locally on that commit and
    pasted the output in the PR — **with `--ci`**, because the default output names the
-   private runtime functions the skill never references (see "Public logs"). Fix drift in
-   the skill content; only allowlist with a scoped entry and a reason. Note the check is
-   advisory until an administrator makes it a required status check on `main` (see above),
-   so do not merge on a red or missing run.
+   private runtime functions the skill never references (see "Public logs"). For a
+   revision that comes from a fork, the local run with the trusted checker is the default
+   and pushing the revision to an internal branch is reserved for a fully reviewed revision
+   (see "Fork pull requests"). Fix drift in the skill content; only allowlist with a scoped
+   entry and a reason. Note the check is advisory until an administrator makes it a required
+   status check on `main` (see above), so do not merge on a red or missing run.
 2. **Golden prompts** — run **one golden prompt per `references/templates-*.md` file in the
    release revision**; list them with
    `ls plugins/extendinsights-netsuite/skills/xavi-report-builder/references/templates-*.md`
-   on the commit being merged. At this revision that is five templates: Income Statement
+   on the commit being merged. At this revision that is six templates: Income Statement
    family (`templates-income-statement.md`: CFO Flash, YoY Comparison, Detailed IS), Balance
    Sheet & Trial Balance (`templates-balance-sheet.md`), Cash Flow Statement
-   (`templates-cashflow.md`), Budget vs. Actual (`templates-budget.md`), and Subsidiary
-   Comparison & Executive Dashboard (`templates-dashboard.md`). Any template file added later
-   (for example an Aging template, `templates-aging.md`) joins the run automatically — the
+   (`templates-cashflow.md`), Budget vs. Actual (`templates-budget.md`), Subsidiary
+   Comparison & Executive Dashboard (`templates-dashboard.md`), and A/R and A/P Aging
+   (`templates-aging.md`). Any template file added later joins the run automatically — the
    rule is the file set, not this list. Run them in **Claude for Excel against a NetSuite
    sandbox account**. A run passes when the generated workbook matches the corresponding FRE
    template on three points: the XAVI functions used, the workbook structure (sheets, filter

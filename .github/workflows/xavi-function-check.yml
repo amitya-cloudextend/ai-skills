@@ -15,7 +15,10 @@ on:
   pull_request:
   push:
     # release/**: lets a maintainer push a fork's release revision to a branch inside this
-    # repository and get a run with the secret before merging (README → "Fork pull requests").
+    # repository and get a run with the secret before merging. That run executes the pushed
+    # revision's workflow files and scripts with the secret, so it is reserved for a revision
+    # the maintainer has reviewed in full; the default for fork revisions is a local run of
+    # this repository's checker (README → "Fork pull requests").
     branches: [main, 'release/**']
   # Weekly, so a runtime-only change (function renamed or removed in client-apps with no
   # commit here) is still caught. Mondays 06:00 UTC.
