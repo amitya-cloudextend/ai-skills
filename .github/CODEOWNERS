@@ -1,10 +1,10 @@
 # Default ownership for this repository.
 * @cloudextend/codeowners-core
 /.github/ @cloudextend/codeowners-core
-# ExtendInsights for NetSuite plugin (xavi-report-builder skill): the skill's owning team and
-# its product owner. Every owner listed here must have write access to this repository.
+# ExtendInsights for NetSuite plugin (xavi-report-builder skill): the skill's owning team.
+# Every owner listed here must have write access to this repository.
 # @cloudextend/codeowners-core is kept on this line as a fallback so the plugin always has an
-# eligible owner: GitHub ignores owners without write access, and the team and product owner
-# are still waiting for a repository admin to grant it. Once GitHub's CODEOWNERS check shows
-# no unknown owners, the fallback can be removed.
-/plugins/extendinsights-netsuite/ @cloudextend/codeowners-extendinsights @anudeep-cloudextend @cloudextend/codeowners-core
+# eligible owner: GitHub ignores owners without write access, and the team is still waiting
+# for a repository admin to grant it. Once GitHub's CODEOWNERS check shows no unknown owners,
+# the fallback can be removed.
+/plugins/extendinsights-netsuite/ @cloudextend/codeowners-extendinsights @cloudextend/codeowners-core

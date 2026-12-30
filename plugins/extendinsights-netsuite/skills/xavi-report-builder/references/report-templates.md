@@ -1,44 +1,40 @@
-# XAVI Report Templates — Index
+# Report index
 
-This file is an index. Template specs are split across focused files so each loads
-quickly and completely. **Always read `_conventions.md` first** (shared filter block,
-fiscal year formulas, formatting, Notes/Reconciliation block), then read the specific
-template file for the report you are building.
+Read `_conventions.md` and `rules.md`, then the one applicable report file. Load
+`office-js-notes.md` before using Office.js and `readme-worksheet.md` before
+documenting the result.
 
-## Which file to read
+| Request | File |
+|---|---|
+| Summary P&L / CFO Flash / year-over-year / detailed income statement | [Income statements](templates-income-statement.md) |
+| Balance Sheet / Trial Balance | [Balance and trial balances](templates-balance-sheet.md) |
+| Budget vs. Actual | [Budget comparisons](templates-budget.md) |
+| Cash flow statement | [Cash flow draft](templates-cashflow.md) |
+| Subsidiary comparison / executive dashboard | [Dashboard and subsidiary comparison](templates-dashboard.md) |
+| A/R Aging / A/P Aging by customer or vendor | [Aging reports](templates-aging.md) |
+| Transaction-level data, open invoices, lists, SuiteQL, Saved Searches | [SuiteQL and Saved Searches](queries-and-searches.md) |
 
-| Report type | File to read |
-|-------------|-------------|
-| CFO Flash / High-Level P&L | `templates-income-statement.md` |
-| Year-over-Year Comparison | `templates-income-statement.md` |
-| Detailed Income Statement | `templates-income-statement.md` |
-| Balance Sheet | `templates-balance-sheet.md` |
-| Trial Balance | `templates-balance-sheet.md` |
-| Cash Flow Statement | `templates-cashflow.md` |
-| Budget vs. Actual | `templates-budget.md` |
-| Subsidiary Comparison | `templates-dashboard.md` |
-| Executive Dashboard | `templates-dashboard.md` |
+For a custom report, identify its period, account scope, filters, and reconciliation
+before adapting a template. A report requiring unavailable source data remains a
+draft; do not manufacture accounts, financial values, or verification.
 
-Read only the file(s) needed for the report at hand — never load all of them.
+## Built-in task pane reports (reference only)
 
-**Always also read** `_conventions.md` (shared layout, fiscal year, Notes block) and,
-before any chart or platform-specific code, `office-js-notes.md` (platform safety,
-graceful degradation when Excel.run is blocked).
+Claude builds standard reports directly by default. Point users to the built-in
+**Quick Start → Reports** task pane routes only when they ask for the task pane
+option (never deny they exist):
 
-## Choosing the Right Template
+| Built-in report | Task pane path | Notes |
+|---|---|---|
+| Income Statement | Quick Start → Reports → Income Statement | Fiscal year picker and Compare periods option |
+| Balance Sheet | Quick Start → Reports → Balance Sheet | Supports Compare periods |
+| CFO Flash Report | Quick Start → Reports → CFO Flash Report | Summary P&L layout |
+| Trial Balance Report | Quick Start → Reports → Trial Balance Report | Account-level trial balance |
+| Cash Flow Statement | Quick Start → Reports → Cash Flow Statement | Built-in cash flow layout |
+| A/R Aging / A/P Aging | Quick Start → Reports → A/R Aging / A/P Aging | Customer/vendor aging |
+| Budget Report / Budget vs Actual | Quick Start → Reports → Budget Report / Budget vs Actual | Defaults to NetSuite budget category |
+| SuiteQL / Saved Searches | Home → SuiteQL / Home → Saved Searches | Downloads data into a new Excel Table at `A1` |
 
-| User says... | Template |
-|--------------|----------|
-| "CFO flash", "quick P&L", "board summary", "high-level" | Template 1 — CFO Flash |
-| "compare years", "YoY", "year over year", "2024 vs 2025", "compare [year] to [year]" on a high-level P&L | Template 1B — CFO Flash Year-over-Year Comparison |
-| "detailed income statement", "all accounts", "by GL account" | Template 2 — two paths: (1) task-pane Build Income Statement, or (2) GL-account-list approach if the user supplies their chart of accounts |
-| "balance sheet", "assets and liabilities" | Template 3 — Balance Sheet |
-| "budget vs actual", "variance report", "BvA", "how are we tracking vs budget" | Template 4 — Budget vs. Actual |
-| "by subsidiary", "compare subsidiaries", "side by side" | Template 5 — Subsidiary Comparison |
-| "department P&L", "by department" | Template 1 or 2, with Department filter populated |
-| "cash flow", "statement of cash flows", "operating cash" | Template 6 — Cash Flow Statement |
-| "executive dashboard", "KPI dashboard", "management report", "weekly report", "board pack" | Template 8 — Executive Dashboard |
-| "trial balance", "TB", "all accounts", "every GL account" | Template 7 — Trial Balance |
-
----
-
+Other helpful task pane screens: **Getting Started Guide** (onboarding walkthrough),
+**Dimension Filters** (select subsidiary/dept/location/class values), **Bulk Add GL
+and Periods** (insert chart of accounts and NetSuite period names).
