@@ -55,6 +55,16 @@ function run(cwd, ...args) {
   return { code: result.status, stdout: result.stdout, stderr: result.stderr, all: result.stdout + result.stderr };
 }
 
+// The report block that starts with `header`, up to the next blank line — so a test can
+// assert exactly which occurrences a section lists and nothing else.
+function block(stdout, header) {
+  const start = stdout.indexOf(header);
+  assert.notEqual(start, -1, `no "${header}" block in:\n${stdout}`);
+  return stdout.slice(start).split('\n\n')[0];
+}
+
+const MISSING_HEADER = (count) => `MISSING from runtime (${count}) — referenced by the skill but not in functions.json:`;
+
 const RUNTIME = manifest('BALANCE', 'TYPEBALANCE', 'NETINCOME', 'CTA');
 
 test('a referenced name the runtime does not ship -> exit 1 with file:line', () => {
@@ -122,6 +132,45 @@ test('REGRESSION: allowlisted name used as a real call elsewhere -> exit 1 namin
   assert.match(stdout, new RegExp(`MISSING from runtime \\(1\\)[^]*XAVI\\.SPECTYPE  \\(${otherFile}:2\\)`));
 });
 
+test('REGRESSION: the exact warning sentence in a file the allowlist does not name -> exit 1 naming that file', () => {
+  // Same line wording as the allowlisted one, so only the FILE condition can reject it.
+  const otherFile = 'plugins/demo/skills/demo/references/templates-balance-sheet.md';
+  const dir = fixture({
+    [SKILL_FILE]: `- ${WARNING}\n`,
+    [otherFile]: `Intro.\n- ${WARNING}\n`,
+    'functions.json': RUNTIME,
+    'scripts/xavi-functions.allowlist': `XAVI.SPECTYPE\t${SKILL_FILE}\t${WARNING}\nXAVI.SPECACCTTYPE\t${SKILL_FILE}\t${WARNING}\n`,
+  });
+  const { code, stdout } = run(dir, '--functions', 'functions.json');
+  assert.equal(code, 1, stdout);
+  assert.equal(
+    block(stdout, 'Allowlisted exceptions in use (2)'),
+    `Allowlisted exceptions in use (2):\n  - XAVI.SPECACCTTYPE  (${SKILL_FILE}:1)\n  - XAVI.SPECTYPE  (${SKILL_FILE}:1)`,
+  );
+  assert.equal(
+    block(stdout, 'MISSING from runtime (2)'),
+    `${MISSING_HEADER(2)}\n  - XAVI.SPECACCTTYPE  (${otherFile}:2)\n  - XAVI.SPECTYPE  (${otherFile}:2)`,
+  );
+});
+
+test('REGRESSION: a real call appended to the allowlisted warning line -> exit 1 naming that file:line', () => {
+  // The exception covers only the occurrence inside the required text, not the whole line.
+  const dir = fixture({
+    [SKILL_FILE]: `- ${WARNING}. Use =XAVI.SPECTYPE(A1) here.\n`,
+    'functions.json': RUNTIME,
+    'scripts/xavi-functions.allowlist': `XAVI.SPECTYPE\t${SKILL_FILE}\t${WARNING}\nXAVI.SPECACCTTYPE\t${SKILL_FILE}\t${WARNING}\n`,
+  });
+  const { code, stdout } = run(dir, '--functions', 'functions.json');
+  assert.equal(code, 1, stdout);
+  // The two names inside the warning sentence are still exempt …
+  assert.equal(
+    block(stdout, 'Allowlisted exceptions in use (2)'),
+    `Allowlisted exceptions in use (2):\n  - XAVI.SPECACCTTYPE  (${SKILL_FILE}:1)\n  - XAVI.SPECTYPE  (${SKILL_FILE}:1)`,
+  );
+  // … but the appended call on the same line is reported (one occurrence, SPECTYPE only).
+  assert.equal(block(stdout, 'MISSING from runtime (1)'), `${MISSING_HEADER(1)}\n  - XAVI.SPECTYPE  (${SKILL_FILE}:1)`);
+});
+
 test('allowlisted name in the right file but on a line without the required text -> exit 1', () => {
   const dir = fixture({
     [SKILL_FILE]: `- ${WARNING}\nLater: \`=XAVI.SPECTYPE("1")\`\n`,
@@ -167,8 +216,8 @@ test('missing, malformed, array-less and empty manifests -> exit 2', () => {
     'nameless.json': '{"functions": [{"description": "x"}]}',
   });
   for (const [file, pattern] of [
-    ['does-not-exist.json', /Cannot read or parse functions\.json/],
-    ['malformed.json', /Cannot read or parse functions\.json/],
+    ['does-not-exist.json', /Cannot read functions\.json at .*does-not-exist\.json: ENOENT/],
+    ['malformed.json', /Cannot parse functions\.json at .*malformed\.json: .+/],
     ['no-array.json', /has no "functions" array/],
     ['empty.json', /lists zero functions/],
     ['nameless.json', /neither "name" nor "id"/],
@@ -177,6 +226,29 @@ test('missing, malformed, array-less and empty manifests -> exit 2', () => {
     assert.equal(code, 2, `${file}: ${stderr}`);
     assert.match(stderr, pattern, file);
   }
+});
+
+test('--ci reports a malformed manifest with a fixed message, never the parser text', () => {
+  // V8's JSON.parse message quotes the text around the error, i.e. a fragment of the manifest.
+  const dir = fixture({
+    [SKILL_FILE]: 'XAVI.BALANCE\n',
+    'malformed-private.json': '{"functions":[PRIVATEFUTURENAME]}',
+  });
+  const ci = run(dir, '--functions', 'malformed-private.json', '--ci');
+  assert.equal(ci.code, 2, ci.all);
+  assert.match(ci.stderr, /^check-xavi-functions: runtime manifest is not valid JSON \(parser message withheld in --ci mode; run locally without --ci for details\)\n$/);
+  assert.doesNotMatch(ci.all, /PRIVATEFUT|Unexpected|token/);
+
+  // Local runs keep the detailed parser message.
+  const local = run(dir, '--functions', 'malformed-private.json');
+  assert.equal(local.code, 2, local.all);
+  assert.match(local.stderr, /Cannot parse functions\.json at .*malformed-private\.json: .+/);
+  assert.doesNotMatch(local.stderr, /runtime manifest is not valid JSON/);
+
+  // A missing file is a read error in both modes and keeps the filesystem message.
+  const missing = run(dir, '--functions', 'does-not-exist.json', '--ci');
+  assert.equal(missing.code, 2, missing.all);
+  assert.match(missing.stderr, /Cannot read functions\.json at .*does-not-exist\.json: ENOENT/);
 });
 
 test('no --functions and no XAVI_FUNCTIONS_JSON -> exit 2; env var is accepted', () => {
@@ -208,12 +280,12 @@ test('explicit --allowlist path that does not exist -> exit 2; absent default ->
   assert.match(implicit.stdout, /Allowlist entries: 0/);
 });
 
-test('bare calls of runtime names count as used; bare words and unknown bare calls do not', () => {
+test('bare calls of runtime names count as used; bare words and never-prefixed bare calls do not', () => {
   const dir = fixture({
     [SKILL_FILE]: [
       'RE excluded from TYPEBALANCE("Equity") and added back.', // bare call -> used
-      'CTA captures residual translation.', // bare word, no "(" -> not recognised
-      '`=BALNCE($A11)` is a typo nobody can catch without the prefix.', // unknown bare call -> ignored
+      'CTA captures residual translation.', // bare word of a runtime name, no "(" -> not counted
+      '`=BALNCE($A11)` is a typo nobody can catch without the prefix.', // never prefixed -> ignored
       '`=XAVI.NETINCOME($B$10,$B$11)`',
     ].join('\n'),
     'functions.json': RUNTIME,
@@ -223,6 +295,44 @@ test('bare calls of runtime names count as used; bare words and unknown bare cal
   assert.match(stdout, /Referenced XAVI functions: 2/);
   assert.match(stdout, /never references \(2\):\n  - XAVI\.BALANCE\n  - XAVI\.CTA/);
   assert.doesNotMatch(stdout, /BALNCE/);
+});
+
+test('REGRESSION: a function the runtime removed is reported at its bare call and bare mentions too', () => {
+  // The manifest no longer ships BALANCE. The skill mentions XAVI.BALANCE once, calls =BALANCE(
+  // elsewhere and lists the bare name in prose: every location must be in the report, while
+  // Excel functions and words that merely contain the name are not.
+  const skillMd = 'plugins/demo/skills/demo/SKILL.md';
+  const template = 'plugins/demo/skills/demo/references/templates-balance-sheet.md';
+  const dir = fixture({
+    [skillMd]: [
+      'Knows every XAVI formula: BALANCE, TYPEBALANCE, CTA.', // bare list -> BALANCE reported (line 1)
+      'Filters use `XAVI.BALANCE` for account lookups.', // the only prefixed mention (line 2)
+      'BALANCES is another word; `=SUM(C5:C9)` and `=DATE(2026,1,1)` are Excel.', // ignored (line 3)
+    ].join('\n'),
+    [template]: 'Row 12:\n`=BALANCE($A12,C$9,C$9)`\n`=TYPEBALANCE("Bank",,$B$10)`\n', // bare call (line 2)
+    'functions.json': manifest('TYPEBALANCE', 'NETINCOME', 'CTA'),
+  });
+  const { code, stdout, stderr } = run(dir, '--functions', 'functions.json');
+  assert.equal(code, 1, stdout);
+  assert.match(stdout, /MISSING from runtime \(1\)/);
+  // Occurrences are listed in file order (references/ sorts before SKILL.md), then by line.
+  assert.equal(block(stdout, 'MISSING from runtime (1)'), `${MISSING_HEADER(1)}\n  - XAVI.BALANCE  (${template}:2, ${skillMd}:1, ${skillMd}:2)`);
+  assert.match(stderr, /FAIL: 1 XAVI function name/);
+  // TYPEBALANCE and CTA are in the runtime: the bare call counts as a use, the bare words do not.
+  assert.match(stdout, /Referenced XAVI functions: 2/);
+  assert.match(stdout, /never references \(2\):\n  - XAVI\.CTA\n  - XAVI\.NETINCOME/);
+  assert.doesNotMatch(stdout, /BALANCES|SUM|DATE/);
+});
+
+test('a bare call that is never written with the prefix anywhere cannot be detected (documented limitation)', () => {
+  const dir = fixture({
+    [SKILL_FILE]: '`=BALANCE($A12)` and `=XAVI.NETINCOME($B$10)`\n',
+    'functions.json': manifest('NETINCOME'),
+  });
+  const { code, stdout } = run(dir, '--functions', 'functions.json');
+  assert.equal(code, 0, stdout);
+  assert.match(stdout, /Referenced XAVI functions: 1/);
+  assert.doesNotMatch(stdout, /BALANCE/);
 });
 
 test('--ci withholds the names of runtime functions the skill never references', () => {

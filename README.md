@@ -117,12 +117,21 @@ repository; `scripts/check-xavi-functions.mjs` scans `plugins/**/*.md` for
 fails when a referenced name is missing from that manifest. It also reports the runtime
 functions the skill never references (see "Public logs" below for what CI prints).
 
-**Bare names.** A call written without the prefix, such as `=BALANCE(` or
-`TYPEBALANCE("Equity")`, is also counted as a use — but only when that name exists in the
-runtime manifest, so it only improves the used/unused accounting. A bare call to a function
-the runtime does *not* ship cannot be told apart from an Excel or JavaScript function and is
-**not** detected; bare names without `(` (e.g. a list in prose) are not detected either.
-Always write `XAVI.<NAME>` in skill content so the check can see it.
+**Bare names.** Names written without the prefix are resolved against the **union** of the
+runtime manifest and every `XAVI.<NAME>` mentioned anywhere in the skill:
+- a bare call such as `=BALANCE(` or `TYPEBALANCE("Equity")` (ALL-CAPS identifier followed
+  by `(`) counts as a use when its name is in that union; a bare call whose name is in the
+  union but **not** in the manifest is reported as missing with its `file:line`, so a
+  function the runtime removes is caught even where the skill only used the bare name;
+- a bare ALL-CAPS word without `(` (for example the function list in the `SKILL.md`
+  description) is reported only for a name that is mentioned with the prefix somewhere *and*
+  missing from the manifest — so every stale mention of a removed function is listed, while
+  ordinary capitalised words are never counted as uses of a runtime function.
+
+**Limitation:** a bare name that is never written as `XAVI.<NAME>` anywhere in the skill and
+is not in the manifest cannot be told apart from an Excel or JavaScript function (`SUM(`,
+`DATE(`, …) and is **not** detected. Write `XAVI.<NAME>` at least once — preferably
+everywhere — so the check can see it.
 
 **Run it locally** (Node 20+, nothing to install) from the repository root, pointing at a
 checkout of `client-apps`:
@@ -146,21 +155,26 @@ node --test 'scripts/*.test.mjs'   # Node 22+; on Node 20 pass the file name ins
 
 **Deliberate exceptions** go in `scripts/xavi-functions.allowlist`, one per line as
 `NAME<TAB>relative/file/path.md<TAB>required text on the same line`, with a comment saying
-why. An occurrence is exempt **only** in that file and only on a line containing that text —
-for example the sentence in `references/formulas.md` that tells Claude a function does *not*
-exist. The same name anywhere else, including a real `=XAVI.NAME(...)` call in a template,
-still fails. A bare name with no file and text is rejected (exit `2`). The check reports an
-entry as stale once the runtime gains the function or the named line no longer exists.
+why. An occurrence is exempt **only** in that file and only when it lies *inside* that text
+on its line — for example the sentence in `references/formulas.md` that tells Claude a
+function does *not* exist. The same name anywhere else — another file, another line, or a
+real `=XAVI.NAME(...)` call even when it is appended to the very line that carries the
+exempt sentence — still fails. A bare name with no file and text is rejected (exit `2`). The
+check reports an entry as stale once the runtime gains the function or the named line no
+longer exists.
 
 **Public logs (`--ci`).** This repository is public and the manifest is private, so the
 workflow runs the checker with `--ci`: it prints only the *count* of runtime functions the
-skill never references, never their names. Drift and allowlisted exceptions are still listed
-in full, because those names are already in the public skill. Without `--ci` (local runs)
-the unused names are listed.
+skill never references, never their names, and reports a manifest that is not valid JSON with
+a fixed message instead of the parser's text (which can quote a fragment of the manifest).
+Drift and allowlisted exceptions are still listed in full, because those names are already in
+the public skill. Without `--ci` (local runs) the unused names and the parser message are
+printed. **Use `--ci` for any output you paste into a pull request or anywhere else public.**
 
 **In CI** — `.github/workflows/xavi-function-check.yml` runs on every pull request, on push to
-`main`, **weekly** (Mondays 06:00 UTC, so a function renamed or removed in `client-apps`
-is caught even when this repository has no new commits), and on demand. It runs the tests
+`main` or to a `release/**` branch, **weekly** (Mondays 06:00 UTC, so a function renamed or
+removed in `client-apps` is caught even when this repository has no new commits), and on
+demand (`workflow_dispatch`). It runs the tests
 first (no secret needed), then fetches `functions.json` from the `client-apps` default
 branch through the GitHub API (`curl --fail`, 10 s connect / 60 s total timeout, 3 retries;
 the job has a 10-minute limit) and fails with an explicit error if the token is absent or the
@@ -183,11 +197,21 @@ fetch is rejected. Node 24; actions are pinned to commit SHAs.
   publication (see "Release checklist"), a release from a fork must have a **passing check
   recorded against the exact release revision and the current manifest before merge**,
   in one of two ways:
-  1. push the release branch to a branch inside `cloudextend/ai-skills` (a maintainer with
-     write access does this), which triggers the workflow with the secret; or
-  2. a maintainer runs the checker locally against the fork's head commit with an authorised
-     `client-apps` checkout or token and pastes the output (including the commit SHA) in the
-     PR.
+  1. a maintainer with write access pushes the fork's release revision to a branch inside
+     `cloudextend/ai-skills` and gets a run **with the secret** by any of: opening a pull
+     request from that internal branch (a PR from a branch inside this repository, not from
+     a fork, receives the secret), pushing it to a `release/**` branch (the workflow's `push`
+     trigger covers `main` and `release/**`; pushing to any other branch starts no run), or
+     running *XAVI function check* manually (`workflow_dispatch`) on that branch; or
+  2. a maintainer runs the checker locally **with `--ci`** against the fork's head commit
+     with an authorised `client-apps` checkout or token:
+     ```bash
+     node scripts/check-xavi-functions.mjs --ci --functions ../client-apps/etc/xlnf/src/functions.json
+     ```
+     and pastes the output (including the commit SHA) in the PR. `--ci` is required because
+     the default output lists the runtime functions the skill never references — names from
+     the private manifest that must not be published in a public PR; `--ci` prints only
+     their count.
   The post-merge run on `main` is a follow-up confirmation only, not the gate.
 
 ## Release checklist
@@ -196,21 +220,29 @@ Before bumping a plugin version and publishing:
 
 1. **Function-name check** — a passing check must be recorded against the **exact revision
    being merged** and the **current** `client-apps` manifest: either the *XAVI function
-   check* workflow is green on that commit (branch inside `cloudextend/ai-skills`), or a
-   maintainer ran `node scripts/check-xavi-functions.mjs --functions …` locally on that
-   commit and pasted the output in the PR. Fix drift in the skill content; only allowlist
-   with a scoped entry and a reason. Note the check is advisory until an administrator makes
-   it a required status check on `main` (see above), so do not merge on a red or missing run.
-2. **Golden prompts** — run the golden prompt for each of the **five report templates** the
-   skill ships (one per `references/templates-*.md` file): Income Statement family (CFO
-   Flash, YoY Comparison, Detailed IS), Balance Sheet & Trial Balance, Cash Flow Statement,
-   Budget vs. Actual, and Subsidiary Comparison & Executive Dashboard. Run them in **Claude
-   for Excel against a NetSuite sandbox account**. A run passes when the generated workbook
-   matches the corresponding FRE template on three points: the XAVI functions used, the
-   workbook structure (sheets, filter block, sections, rows), and every figure being backed by
-   a formula rather than a typed value. Record the prompts used and the three results per
-   template in the internal release ticket (the golden prompts are maintained there, not in
-   this public repository).
+   check* workflow is green on that commit (pull request from a branch inside
+   `cloudextend/ai-skills`, push to `release/**`, or a manual run), or a maintainer ran
+   `node scripts/check-xavi-functions.mjs --ci --functions …` locally on that commit and
+   pasted the output in the PR — **with `--ci`**, because the default output names the
+   private runtime functions the skill never references (see "Public logs"). Fix drift in
+   the skill content; only allowlist with a scoped entry and a reason. Note the check is
+   advisory until an administrator makes it a required status check on `main` (see above),
+   so do not merge on a red or missing run.
+2. **Golden prompts** — run **one golden prompt per `references/templates-*.md` file in the
+   release revision**; list them with
+   `ls plugins/extendinsights-netsuite/skills/xavi-report-builder/references/templates-*.md`
+   on the commit being merged. At this revision that is five templates: Income Statement
+   family (`templates-income-statement.md`: CFO Flash, YoY Comparison, Detailed IS), Balance
+   Sheet & Trial Balance (`templates-balance-sheet.md`), Cash Flow Statement
+   (`templates-cashflow.md`), Budget vs. Actual (`templates-budget.md`), and Subsidiary
+   Comparison & Executive Dashboard (`templates-dashboard.md`). Any template file added later
+   (for example an Aging template, `templates-aging.md`) joins the run automatically — the
+   rule is the file set, not this list. Run them in **Claude for Excel against a NetSuite
+   sandbox account**. A run passes when the generated workbook matches the corresponding FRE
+   template on three points: the XAVI functions used, the workbook structure (sheets, filter
+   block, sections, rows), and every figure being backed by a formula rather than a typed
+   value. Record the prompts used and the three results per template in the internal
+   release ticket (the golden prompts are maintained there, not in this public repository).
 3. **Version bump** — bump `"version"` in the plugin's `plugin.json` (see "Updating" above);
    without it auto-synced installs never receive the change. The version on `main` must be
    **strictly increasing**: at merge time the new version must be the next version above

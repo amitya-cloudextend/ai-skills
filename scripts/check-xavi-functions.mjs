@@ -11,7 +11,9 @@
 //   --root <dir>         directory to scan for *.md files      (default: plugins)
 //   --allowlist <path>   scoped exceptions, see the file header (default: scripts/xavi-functions.allowlist)
 //   --ci                 public-log mode: report only the COUNT of runtime functions the skill
-//                        never references, never their names (the manifest is private)
+//                        never references, never their names (the manifest is private), and
+//                        report a manifest that is not valid JSON with a fixed message instead
+//                        of the parser's text (which can quote a fragment of the manifest)
 //   --help               print this help
 //
 // Exit codes
@@ -21,25 +23,38 @@
 //      --root, an explicitly given --allowlist that does not exist, a malformed allowlist, ...)
 //
 // What is scanned: `XAVI.<NAME>` identifiers anywhere in the Markdown (prose, backticks, code
-// fences, tables), case-insensitively, with a sentence-ending "." stripped. Bare calls such
-// as `=BALANCE(` or `TYPEBALANCE("Equity")` are also recognised, but only when NAME is in the
-// runtime manifest: they improve the used/unused accounting and can never be reported as
-// missing, so a bare call to a function the runtime does not ship is NOT detected. Always
-// write `XAVI.<NAME>` in skill content so the check can see it.
+// fences, tables), case-insensitively, with a sentence-ending "." stripped.
+//
+// Bare names (no `XAVI.` prefix) are resolved against the UNION of the runtime manifest and
+// every `XAVI.<NAME>` mentioned anywhere in the scanned Markdown:
+//   - a bare call such as `=BALANCE(` or `TYPEBALANCE("Equity")` (ALL-CAPS identifier followed
+//     by "(") counts as a use of NAME when NAME is in that union. A bare call whose name is
+//     in the union but NOT in the manifest is reported as missing, with file:line;
+//   - a bare ALL-CAPS word without "(" (e.g. a list of names in prose) is reported only when
+//     NAME is mentioned with the prefix somewhere AND is missing from the manifest, so that
+//     every stale mention of a removed function is listed. Ordinary capitalised words are
+//     never counted as uses of a runtime function.
+// Limitation: a bare name that is never written as `XAVI.<NAME>` anywhere in the skill and is
+// not in the manifest cannot be told apart from an Excel or JavaScript function (SUM, DATE,
+// ...) and is NOT detected. Always write `XAVI.<NAME>` at least once so the check can see it.
 //
 // Allowlist format (scripts/xavi-functions.allowlist), one exception per line, TAB-separated:
 //   NAME<TAB>relative/file/path.md<TAB>required text on the same line
-// An occurrence is exempt only when it is in that file AND the line contains that text.
+// An occurrence is exempt only when it is in that file AND it lies inside the span of that
+// text on its line. Another occurrence of the same name on the same line — for example a real
+// call appended after the warning sentence — is still reported.
 // A bare NAME with no path and text is rejected (exit 2).
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 const XAVI_IDENTIFIER = /XAVI\.[A-Za-z_][A-Za-z0-9_.]*/gi;
-// A bare call: UPPERCASE_NAME( not preceded by an identifier character or "." (so XAVI.NAME(
-// is not counted twice and foo.NAME( or lower-case JavaScript calls are not treated as XAVI
-// calls). Only names present in the runtime manifest are kept, see collectReferences().
-const BARE_CALL = /(^|[^A-Za-z0-9_.])([A-Z_][A-Z0-9_]*)\(/g;
+// A bare ALL-CAPS identifier with word boundaries: not preceded by an identifier character or
+// "." (so the NAME inside XAVI.NAME is not counted twice and foo.NAME or lower-case JavaScript
+// identifiers are not treated as XAVI names) and not followed by an identifier character (so
+// CTAs is not CTA). Group 3 captures the "(" that makes it a call. Which names are kept is
+// decided in collectReferences().
+const BARE_IDENTIFIER = /(^|[^A-Za-z0-9_.])([A-Z_][A-Z0-9_]*)(?![A-Za-z0-9_])(\()?/g;
 const DEFAULT_ROOT = 'plugins';
 const DEFAULT_ALLOWLIST = 'scripts/xavi-functions.allowlist';
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
@@ -114,41 +129,82 @@ function walkMarkdown(dir, out = []) {
   return out;
 }
 
-// Returns Map<UPPERCASE "XAVI.NAME", { display, occurrences: [{ file, line, text }] }>.
-// `runtime` (Map of UPPERCASE bare names) is needed to recognise bare calls.
+// Returns Map<UPPERCASE "XAVI.NAME", { display, occurrences }> where each occurrence is
+// { file, line, text, column, length }: `column`/`length` locate the name on the line so a
+// scoped allowlist entry can exempt exactly that occurrence and no other on the same line.
+// `runtime` (Map of UPPERCASE bare names) is needed to resolve bare names, see the header.
 function collectReferences(files, rootDir, runtime) {
   const refs = new Map();
-  const add = (display, file, lineNumber, text) => {
+  const add = (display, file, lineNumber, text, column, length) => {
     const key = display.toUpperCase();
     const entry = refs.get(key) ?? { display, occurrences: [] };
-    entry.occurrences.push({ file, line: lineNumber, text });
+    entry.occurrences.push({ file, line: lineNumber, text, column, length });
     refs.set(key, entry);
   };
-  for (const absolute of files) {
-    const file = toPosix(relative(rootDir, absolute));
-    const lines = readFileSync(absolute, 'utf8').split('\n');
+  const sources = files.map((absolute) => ({
+    file: toPosix(relative(rootDir, absolute)),
+    lines: readFileSync(absolute, 'utf8').split('\n'),
+  }));
+
+  // Pass 1: prefixed identifiers. They also define which bare names pass 2 may resolve.
+  const prefixed = new Set();
+  for (const { file, lines } of sources) {
     lines.forEach((text, index) => {
-      const lineNumber = index + 1;
       for (const match of text.matchAll(XAVI_IDENTIFIER)) {
         // A sentence-ending period is not part of the name ("uses XAVI.NETINCOME.").
-        add(match[0].replace(/\.+$/, ''), file, lineNumber, text);
-      }
-      for (const match of text.matchAll(BARE_CALL)) {
-        const name = match[2];
-        if (runtime.has(name.toUpperCase())) add(`XAVI.${name}`, file, lineNumber, text);
+        const display = match[0].replace(/\.+$/, '');
+        prefixed.add(display.toUpperCase().replace(/^XAVI\./, ''));
+        add(display, file, index + 1, text, match.index, display.length);
       }
     });
+  }
+
+  // Pass 2: bare names, resolved against the union of the manifest and pass 1.
+  for (const { file, lines } of sources) {
+    lines.forEach((text, index) => {
+      for (const match of text.matchAll(BARE_IDENTIFIER)) {
+        const name = match[2];
+        const key = name.toUpperCase();
+        const isCall = match[3] === '(';
+        const inRuntime = runtime.has(key);
+        const keep = isCall ? inRuntime || prefixed.has(key) : prefixed.has(key) && !inRuntime;
+        if (keep) add(`XAVI.${name}`, file, index + 1, text, match.index + match[1].length, name.length);
+      }
+    });
+  }
+
+  for (const entry of refs.values()) {
+    entry.occurrences.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
   }
   return refs;
 }
 
+// True when the occurrence at [column, column + length) on `line` lies inside one of the
+// places where `required` appears on that line. Any other occurrence on the same line — for
+// example a real call appended after the warning sentence — is not covered.
+function insideRequiredText(line, required, column, length) {
+  for (let start = line.indexOf(required); start !== -1; start = line.indexOf(required, start + 1)) {
+    if (column >= start && column + length <= start + required.length) return true;
+  }
+  return false;
+}
+
 // Returns Map<UPPERCASE name, display name> from the runtime manifest.
-function loadRuntimeFunctions(path) {
+// In --ci mode a parse failure is reported with a fixed message: the parser's own message can
+// quote a fragment of the (private) manifest, and the workflow log is public.
+function loadRuntimeFunctions(path, ci) {
+  let raw;
+  try {
+    raw = readFileSync(path, 'utf8');
+  } catch (err) {
+    fail(`Cannot read functions.json at ${path}: ${err.message}`);
+  }
   let manifest;
   try {
-    manifest = JSON.parse(readFileSync(path, 'utf8'));
+    manifest = JSON.parse(raw);
   } catch (err) {
-    fail(`Cannot read or parse functions.json at ${path}: ${err.message}`);
+    if (ci) fail('runtime manifest is not valid JSON (parser message withheld in --ci mode; run locally without --ci for details)');
+    fail(`Cannot parse functions.json at ${path}: ${err.message}`);
   }
   if (!Array.isArray(manifest?.functions)) {
     fail(`${path} has no "functions" array — is it really etc/xlnf/src/functions.json?`);
@@ -201,8 +257,10 @@ function formatList(items) {
   return items.length ? items.map((item) => `  - ${item}`).join('\n') : '  (none)';
 }
 
+// One file:line per line, even when the name occurs on that line more than once.
 function formatOccurrences(display, occurrences) {
-  return `${display}  (${occurrences.map((o) => `${o.file}:${o.line}`).join(', ')})`;
+  const locations = [...new Set(occurrences.map((o) => `${o.file}:${o.line}`))];
+  return `${display}  (${locations.join(', ')})`;
 }
 
 function main() {
@@ -220,7 +278,7 @@ function main() {
   if (files.length === 0) {
     fail(`No markdown files found under ${args.root}/ — nothing to check (wrong --root?)`);
   }
-  const runtime = loadRuntimeFunctions(resolve(rootDir, args.functions));
+  const runtime = loadRuntimeFunctions(resolve(rootDir, args.functions), args.ci);
   const allowlist = loadAllowlist(resolve(rootDir, args.allowlist), args.allowlistExplicit);
   const references = collectReferences(files, rootDir, runtime);
 
@@ -235,9 +293,12 @@ function main() {
     const unmatched = [];
     const matched = [];
     for (const occurrence of ref.occurrences) {
+      // Same name, same file, and this occurrence sits inside the required text on its line.
       const entry = allowlist.find(
         (candidate) =>
-          candidate.key === key && candidate.file === occurrence.file && occurrence.text.includes(candidate.text),
+          candidate.key === key &&
+          candidate.file === occurrence.file &&
+          insideRequiredText(occurrence.text, candidate.text, occurrence.column, occurrence.length),
       );
       if (entry) {
         matched.push(occurrence);

@@ -14,7 +14,9 @@ name: XAVI function check
 on:
   pull_request:
   push:
-    branches: [main]
+    # release/**: lets a maintainer push a fork's release revision to a branch inside this
+    # repository and get a run with the secret before merging (README → "Fork pull requests").
+    branches: [main, 'release/**']
   # Weekly, so a runtime-only change (function renamed or removed in client-apps with no
   # commit here) is still caught. Mondays 06:00 UTC.
   schedule:
@@ -34,10 +36,10 @@ jobs:
       FUNCTIONS_PATH: etc/xlnf/src/functions.json
     steps:
       - name: Check out ai-skills
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (node24)
 
       - name: Set up Node 24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (node24)
         with:
           node-version: '24'
 

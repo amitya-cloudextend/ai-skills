@@ -6,13 +6,14 @@
 #
 # - NAME: the XAVI function name, with or without the "XAVI." prefix; case-insensitive.
 # - path: the file the exception applies to, relative to the repository root.
-# - text: text that must appear on the same line as the occurrence (e.g. the sentence that
-#   tells Claude the function does NOT exist). Matched literally, case-sensitive.
+# - text: text that must contain the occurrence on its line (e.g. the sentence that tells
+#   Claude the function does NOT exist). Matched literally, case-sensitive.
 #
-# An occurrence of NAME is exempt ONLY when it is in that file AND its line contains that
-# text. Every other occurrence of the same name — in another file, on another line, or as a
-# real `=XAVI.NAME(...)` call — still fails the check. A bare NAME with no path and text is
-# rejected (exit 2). Lines starting with "#" are comments; inline "#" is not a comment.
+# An occurrence of NAME is exempt ONLY when it is in that file AND it lies inside that text
+# on its line. Every other occurrence of the same name — in another file, on another line,
+# or as a real `=XAVI.NAME(...)` call, even one appended to the same line after the text —
+# still fails the check. A bare NAME with no path and text is rejected (exit 2). Lines
+# starting with "#" are comments; inline "#" is not a comment.
 #
 # Add an entry here ONLY when the skill mentions a function on purpose even though the FRE
 # runtime (etc/xlnf/src/functions.json in cloudextend/client-apps) does not define it, and
