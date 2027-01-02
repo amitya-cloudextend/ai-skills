@@ -273,8 +273,11 @@ Before bumping a plugin version and publishing:
    sandbox account**. A run passes when the generated workbook matches the corresponding FRE
    template on three points: the XAVI functions used, the workbook structure (sheets, filter
    block, sections, rows), and every figure being backed by a formula rather than a typed
-   value. Record the prompts used and the three results per template in the internal
-   release ticket (the golden prompts are maintained there, not in this public repository).
+   value. Golden prompts and results are kept on CloudExtend's internal **XAVI Report
+   Builder engineering evidence** page, not in this public repository. If a template has no
+   approved prompt there yet, add one and get it approved before the run. After the run,
+   record on that page, for each template: the prompt used, the template file, pass or fail,
+   and any deviations. Add the skill version and the commit tested.
 3. **Version bump** — bump `"version"` in the plugin's `plugin.json` (see "Updating" above);
    without it auto-synced installs never receive the change. The version on `main` must be
    **strictly increasing**: at merge time the new version must be the next version above
