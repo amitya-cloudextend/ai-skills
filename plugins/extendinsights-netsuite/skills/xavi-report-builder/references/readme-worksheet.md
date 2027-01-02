@@ -31,11 +31,18 @@ Report-specific notes:
   calculation.
 - Cash flow: balance-delta draft status, ranged BS period-activity movements (with
   `UnbilledRec`), noncash adjustments, sources of verified FX on cash, and the
-  unreconciled difference. Read the `Unreconciled difference` cell (row 57, `=C56-C55`)
-  before writing this note and state what it showed: `0`, a non-zero difference to
-  review, or still resolving (`#CALC!`/`#BUSY!`), so not yet confirmed. Never write that
-  the statement ties to NetSuite without reading that cell.
-  A residual is not proof of FX or a valid reconciliation.
+  unreconciled difference. Before writing this note, check that every required noncash
+  adjustment is filled in and that the source formulas have resolved. `SUM(C31:C40)`
+  skips blank and text cells, so row 57 can show `0` while an adjustment is missing. Then
+  read the `Unreconciled difference` cell (row 57, `=C56-C55`):
+  - If any required input is pending, blank or invalid, or a formula is still resolving
+    (`#CALC!`/`#BUSY!`), write that the reconciliation is **not confirmed** and name what
+    is missing, even when row 57 shows a number.
+  - Otherwise state the difference it shows: `0`, or a non-zero amount to review.
+
+  Row 57 only compares figures inside the workbook. Report it separately from any check
+  against NetSuite, and never write that the statement ties to NetSuite because row 57 is
+  `0`. A residual is not proof of FX or a valid reconciliation.
   Never place cash-flow methodology under a balance-sheet heading.
 - Dashboard: last closed period, fiscal YTD boundary, prior-month comparison, card
   layout (rows 30–41) / detail table (row 45), and chart source ranges. Subsidiary
